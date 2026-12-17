@@ -1,4 +1,4 @@
-"""Pitch scenario. Fictional brands only: no OEM names, no real identities."""
+"""Pitch scenario. Catalogue photography is from the Wallan brand sites. Identities and payments stay fictional."""
 
 from __future__ import annotations
 
@@ -35,18 +35,18 @@ TOTP_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
 NOW = datetime.now(timezone.utc)
 
 CATALOGUE = [
-    ("ZY-DEMO-01", "Geely", "جيلي", "Monjaro", "مونجارو", "GF", "جي إف", "SUV", 2026, "Green", "أخضر", 140, 128_000, 95_000, 110_000, "A", 6, "#0E3B32"),
-    ("ZY-DEMO-02", "Geely", "جيلي", "Preface", "بريفيس", "Comfort", "كمفورت", "Sedan", 2026, "Grey", "رمادي", 96, 89_000, 72_000, 78_000, "A", 25, "#5E6A75"),
-    ("ZY-DEMO-03", "Geely", "جيلي", "Cityray", "سيتي راي", "Sport", "سبورت", "Crossover", 2026, "Silver", "فضي", 160, 112_000, 90_000, 99_000, "A", 40, "#C5CCD3"),
-    ("ZY-DEMO-04", "Geely", "جيلي", "Preface", "بريفيس", "GL", "جي إل", "Sedan", 2026, "Blue", "أزرق", 70, 104_000, 86_000, None, "A", 18, "#1F4E79"),
-    ("ZY-DEMO-05", "Geely", "جيلي", "Okavango", "أوكافانجو", "Family", "عائلي", "SUV", 2025, "Blue", "أزرق", 188, 136_000, 108_000, 120_000, "B", 55, "#1F4E79"),
-    ("ZY-DEMO-06", "Geely", "جيلي", "GX3 Pro", "جي إكس 3 برو", "Active", "أكتيف", "SUV", 2026, "Red", "أحمر", 44, 76_000, 62_000, 68_000, "A", 90, "#B42318"),
-    ("ZY-DEMO-07", "Geely", "جيلي", "Geometry C", "جيومتري سي", "Smart", "سمارت", "Crossover", 2026, "White", "أبيض", 110, 92_000, 75_000, 82_000, "A", 12, "#F4F6F8"),
-    ("ZY-DEMO-08", "Geely", "جيلي", "Coolray", "كولراي", "GLX", "جي إل إكس", "SUV", 2026, "Grey", "رمادي", 210, 119_000, 88_000, 96_000, "A", 70, "#667085"),
-    ("ZY-DEMO-09", "Geely", "جيلي", "Starray", "ستاراي", "Comfort", "كمفورت", "SUV", 2026, "Green", "أخضر", 80, 107_000, 86_000, None, "B", 30, "#0E3B32"),
-    ("ZY-DEMO-10", "Geely", "جيلي", "Tugella", "توجيلا", "Premium", "بريميوم", "SUV", 2025, "Silver", "فضي", 130, 118_000, 96_000, 105_000, "A", 2, "#D0D5DD"),
-    ("ZY-DEMO-11", "Geely", "جيلي", "Monjaro", "مونجارو", "Sport", "سبورت", "SUV", 2026, "Green", "أخضر", 60, 149_000, 122_000, 132_000, "A", 120, "#0E3B32"),
-    ("ZY-SEAL-01", "Geely", "جيلي", "Coolray", "كولراي", "Fleet", "أساطيل", "SUV", 2026, "White", "أبيض", 30, 125_000, 100_000, 108_000, "A", 180, "#F6F7F9"),
+    ("ZY-DEMO-01", "Hyundai", "هيونداي", "Tucson", "توسان", "Premium", "بريميوم", "SUV", 2026, "Green", "أخضر", 140, 128_000, 95_000, 110_000, "A", 45, "#0E3B32"),
+    ("ZY-DEMO-02", "Hyundai", "هيونداي", "Sonata", "سوناتا", "Smart", "سمارت", "Sedan", 2026, "Silver", "فضي", 96, 89_000, 72_000, 78_000, "A", 25, "#C5CCD3"),
+    ("ZY-DEMO-03", "Renault", "رينو", "Koleos", "كوليوس", "Iconic", "أيكونك", "SUV", 2026, "Bronze", "برونزي", 160, 112_000, 90_000, 99_000, "A", 40, "#8A5A32"),
+    ("ZY-DEMO-04", "Renault", "رينو", "Megane", "ميجان", "Sedan", "سيدان", "Sedan", 2026, "Blue", "أزرق", 70, 104_000, 86_000, None, "A", 18, "#1F4E79"),
+    ("ZY-DEMO-05", "Geely", "جيلي", "Monjaro", "مونجارو", "GF", "جي إف", "SUV", 2026, "Green", "أخضر", 188, 136_000, 108_000, 120_000, "B", 55, "#0E3B32"),
+    ("ZY-DEMO-06", "Geely", "جيلي", "Coolray", "كولراي", "GL", "جي إل", "SUV", 2026, "White", "أبيض", 44, 76_000, 62_000, 68_000, "A", 90, "#F4F6F8"),
+    ("ZY-DEMO-07", "Geely", "جيلي", "Preface", "بريفيس", "GL", "جي إل", "Sedan", 2026, "Black", "أسود", 110, 92_000, 75_000, 82_000, "A", 12, "#1D2939"),
+    ("ZY-DEMO-08", "Hyundai", "هيونداي", "Santa Fe", "سانتا في", "Calligraphy", "كاليغرافي", "SUV", 2026, "Bronze", "برونزي", 210, 119_000, 88_000, 96_000, "A", 70, "#8A5A32"),
+    ("ZY-DEMO-09", "Renault", "رينو", "Duster", "داستر", "Journey", "جورني", "SUV", 2026, "Green", "أخضر", 80, 107_000, 86_000, None, "B", 30, "#3F4A3C"),
+    ("ZY-DEMO-10", "Renault", "رينو", "Arkana", "أركانا", "Techno", "تكنو", "Crossover", 2026, "Grey", "رمادي", 130, 118_000, 96_000, 105_000, "A", 25, "#667085"),
+    ("ZY-DEMO-11", "Geely", "جيلي", "Starray", "ستاراي", "Comfort", "كمفورت", "SUV", 2026, "Silver", "فضي", 60, 149_000, 122_000, 132_000, "A", 120, "#D0D5DD"),
+    ("ZY-SEAL-01", "Hyundai", "هيونداي", "Palisade", "باليسيد", "Fleet", "أساطيل", "SUV", 2026, "Green", "أخضر", 30, 125_000, 100_000, 108_000, "A", 180, "#0E3B32"),
 ]
 
 
@@ -178,8 +178,8 @@ def seed(session: Session) -> None:
         session.add(lot)
 
     draft_vehicle = _vehicle(
-        operator.id, "A", "Geely", "جيلي", "Preface", "بريفيس", "Base", "أساسي", "Sedan", 2026,
-        "White", "أبيض", 100, 79_000, "#F6F7F9",
+        operator.id, "A", "Geely", "جيلي", "Cityray", "سيتي راي", "Base", "أساسي", "Crossover", 2026,
+        "Grey", "رمادي", 100, 79_000, "#667085",
     )
     session.add(draft_vehicle)
     session.flush()
@@ -195,7 +195,7 @@ def seed(session: Session) -> None:
         )
     )
     draft_vehicle.status = "HELD"
-    spare = _vehicle(operator.id, "A", "Geely", "جيلي", "Coolray", "كولراي", "Base", "أساسي", "SUV", 2026, "White", "أبيض", 95, 84_000, "#D0D5DD", salt="spare")
+    spare = _vehicle(operator.id, "A", "Hyundai", "هيونداي", "Creta", "كريتا", "Base", "أساسي", "SUV", 2026, "Red", "أحمر", 95, 84_000, "#B42318", salt="spare")
     spare.status = "AVAILABLE"
     session.add(spare)
 
@@ -275,14 +275,17 @@ def _commit(amount: int) -> str:
 def _history(session: Session, operator_id: str, partner_id: str, user_ids: dict, sara_id: str) -> None:
     rng = random.Random(17)
     brands = [
+        ("Hyundai", "هيونداي", "Tucson", "توسان", "SUV", 0.06),
+        ("Hyundai", "هيونداي", "Sonata", "سوناتا", "Sedan", 0.08),
+        ("Hyundai", "هيونداي", "Santa Fe", "سانتا في", "SUV", 0.07),
+        ("Renault", "رينو", "Koleos", "كوليوس", "SUV", 0.09),
+        ("Renault", "رينو", "Duster", "داستر", "SUV", 0.11),
         ("Geely", "جيلي", "Monjaro", "مونجارو", "SUV", 0.06),
         ("Geely", "جيلي", "Coolray", "كولراي", "SUV", 0.12),
-        ("Geely", "جيلي", "Cityray", "سيتي راي", "Crossover", 0.08),
-        ("Geely", "جيلي", "Preface", "بريفيس", "Sedan", 0.07),
-        ("Geely", "جيلي", "Okavango", "أوكافانجو", "SUV", 0.06),
-        ("Geely", "جيلي", "Starray", "ستاراي", "SUV", 0.10),
-        ("Geely", "جيلي", "Tugella", "توجيلا", "SUV", 0.09),
-        ("Geely", "جيلي", "Geometry C", "جيومتري سي", "Crossover", 0.11),
+        ("Geely", "جيلي", "Preface", "بريفيس", "Sedan", 0.08),
+        ("Geely", "جيلي", "Starray", "ستاراي", "SUV", 0.09),
+        ("Renault", "رينو", "Arkana", "أركانا", "Crossover", 0.10),
+        ("Hyundai", "هيونداي", "Elantra", "إلنترا", "Sedan", 0.07),
     ]
     for index in range(48):
         brand_en, brand_ar, model_en, model_ar, body, discount = brands[index % len(brands)]

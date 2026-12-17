@@ -22,7 +22,7 @@ export default function HomePage() {
     <BuyerChrome>
       <section className="mb-8 overflow-hidden rounded-3xl bg-navy text-white lg:grid lg:grid-cols-[1.05fr_0.95fr]">
         <div className="flex flex-col justify-center px-6 py-10 md:px-10 md:py-14">
-          <p className="text-sm text-white/70">{locale === "ar" ? "جيلي · سيارات جديدة، صفر كيلومتر" : "Geely · new, zero-kilometre cars"}</p>
+          <p className="text-sm text-white/70">{locale === "ar" ? "هيونداي · رينو · جيلي" : "Hyundai · Renault · Geely"}</p>
           <h1 className="mt-3 max-w-xl text-4xl font-semibold leading-tight md:text-5xl">{t(locale, "tagline")}</h1>
           <p className="mt-4 max-w-xl text-white/80">{t(locale, "pitch")}</p>
           <div className="mt-6 flex flex-wrap gap-3">
@@ -31,7 +31,7 @@ export default function HomePage() {
           </div>
         </div>
         <div className="relative min-h-[280px] lg:min-h-[420px]">
-          <img src="/cars/hero-wide.jpg" alt={locale === "ar" ? "جيلي مونجارو" : "Geely Monjaro"} className="absolute inset-0 h-full w-full object-cover" />
+          <img src="/cars/hyundai-tucson.jpg" alt={locale === "ar" ? "هيونداي توسان" : "Hyundai Tucson"} className="absolute inset-0 h-full w-full object-cover" />
         </div>
       </section>
       {featured && (
@@ -66,7 +66,7 @@ export default function HomePage() {
         </>
       )}
       <p className="mt-8 text-sm text-mute">{t(locale, "trust")}</p>
-      <p className="mt-1 text-xs text-mute">{locale === "ar" ? "صور السيارات من كتالوج جيلي السعودية." : "Car photographs from the Geely KSA catalogue."}</p>
+      <p className="mt-1 text-xs text-mute">{locale === "ar" ? "صور السيارات من مواقع هيونداي الوعلان، رينو السعودية، وجيلي." : "Car photographs from the Hyundai Wallan, Renault Saudi Arabia, and Geely sites."}</p>
     </BuyerChrome>
   );
 }

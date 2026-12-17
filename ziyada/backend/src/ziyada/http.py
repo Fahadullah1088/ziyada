@@ -742,7 +742,7 @@ def security_payment(body: MoneyIn, principal: Principal = Depends(require_princ
     )
     session.add(payment)
     session.flush()
-    return {"paymentId": payment.id, "status": "INITIATED", "checkoutPath": f"/api/v1/mock-gateway/{payment.id}"}
+    return {"paymentId": payment.id, "status": "INITIATED", "checkoutPath": f"/api/v1/mock-gateway/{payment.id}?next=/ar/wallet"}
 
 
 @router.post("/wallet/withdrawals")
@@ -787,8 +787,14 @@ def payment_status(payment_id: str, principal: Principal = Depends(require_princ
     return _payment(payment)
 
 
+def _safe_next(target: str) -> str:
+    if target.startswith("/ar/") or target.startswith("/en/") or target in {"/ar", "/en"}:
+        return target
+    return "/ar/wallet"
+
+
 @router.get("/mock-gateway/{payment_id}", response_class=HTMLResponse)
-def mock_gateway(payment_id: str, session: Session = Depends(get_db)):
+def mock_gateway(payment_id: str, next: str = "/ar/wallet", session: Session = Depends(get_db)):
     payment = session.get(Payment, payment_id)
     if payment is None:
         return HTMLResponse("Unknown payment", status_code=404)
@@ -798,6 +804,7 @@ def mock_gateway(payment_id: str, session: Session = Depends(get_db)):
         <style>body{{font-family:sans-serif;background:#F6F7F9;color:#0B1F3A;display:grid;place-items:center;min-height:100vh}}
         form{{background:#fff;padding:24px;border-radius:12px;width:min(420px,92vw)}}button{{margin-top:12px;background:#0B1F3A;color:#fff;border:0;padding:12px 16px;border-radius:8px}}</style></head>
         <body><form method="post" action="/api/v1/mock-gateway/{payment.id}/submit">
+        <input type="hidden" name="next" value="{_safe_next(next)}">
         <h1>دفع تجريبي</h1><p>لا تُرسل بيانات البطاقة إلى خوادم زيادة. هذه الصفحة تحاكي بوابة الدفع.</p>
         <p>المبلغ: {amount:,.2f} ر.س</p>
         <label>رقم البطاقة التجريبي<input name="cardNumber" inputmode="numeric" placeholder="4000 0000 0000 0002" style="width:100%;padding:8px"></label>
@@ -814,22 +821,23 @@ async def mock_submit(payment_id: str, request: Request, session: Session = Depe
         problem("NOT_FOUND", 404)
     payment.last4 = card[-4:] if len(card) >= 4 else ""
     payment.brand = "mada" if card.startswith("5") else "visa"
+    back = _safe_next(str(form.get("next") or "/ar/wallet"))
     if card.endswith("0002"):
         payment.status = "FAILED"
-        page = _result_page("رُفضت البطاقة", False)
+        page = _result_page("رُفضت البطاقة", False, back)
     elif card.endswith("0119"):
         payment.status = "PENDING"
         payment.ready_at = now() + timedelta(seconds=30)
-        page = _result_page("جاري التأكيد. حدّث المحفظة بعد ٣٠ ثانية.", True)
+        page = _result_page("جاري التأكيد. حدّث الصفحة بعد ٣٠ ثانية.", True, back)
     else:
         _succeed_payment(session, payment)
-        page = _result_page("تم الدفع", True)
+        page = _result_page("تم الدفع", True, back)
     return HTMLResponse(page)
 
 
-def _result_page(message: str, ok: bool) -> str:
+def _result_page(message: str, ok: bool, back: str) -> str:
     colour = "#007A4D" if ok else "#B42318"
-    return f"<!doctype html><html lang='ar' dir='rtl'><body style='font-family:sans-serif;display:grid;place-items:center;min-height:100vh;color:{colour}'><p>{message}</p><a href='/ar/wallet'>العودة إلى المحفظة</a></body></html>"
+    return f"<!doctype html><html lang='ar' dir='rtl'><body style='font-family:sans-serif;display:grid;place-items:center;min-height:100vh;color:{colour}'><p>{message}</p><a href='{back}'>متابعة</a></body></html>"
 
 
 def _succeed_payment(session: Session, payment: Payment) -> None:
@@ -913,7 +921,7 @@ def pay_deposit(award_id: str, principal: Principal = Depends(require_principal)
     )
     session.add(payment)
     session.flush()
-    return {"paymentId": payment.id, "checkoutPath": f"/api/v1/mock-gateway/{payment.id}", "amount": money(outstanding)}
+    return {"paymentId": payment.id, "checkoutPath": f"/api/v1/mock-gateway/{payment.id}?next=/ar/awards/{award.id}", "amount": money(outstanding)}
 
 
 @router.post("/my/awards/{award_id}/decline")
@@ -924,6 +932,29 @@ def decline_award(award_id: str, body: DecisionIn, principal: Principal = Depend
         problem("NOT_FOUND", 404)
     lapse_award(session, award, "DECLINED")
     return {"state": award.state}
+
+
+@router.get("/my/orders")
+def my_orders(principal: Principal = Depends(require_principal), session: Session = Depends(get_db)):
+    bidder = _buyer(session, principal)
+    orders = session.query(Order).filter_by(bidder_id=bidder.id).order_by(Order.created_at.desc()).all()
+    return {
+        "items": [
+            {"id": order.id, "code": order.code, "status": order.status, "total": money(order.total_halalas), "lotId": order.lot_id}
+            for order in orders
+        ]
+    }
+
+
+@router.get("/my/awards")
+def my_awards(principal: Principal = Depends(require_principal), session: Session = Depends(get_db)):
+    bidder = _buyer(session, principal)
+    awards = session.query(Award).filter_by(bidder_id=bidder.id).order_by(Award.offered_at.desc()).all()
+    items = []
+    for award in awards:
+        lot = session.get(Lot, award.lot_id)
+        items.append({"id": award.id, "state": award.state, "rank": award.rank, "price": money(award.price), "lotCode": lot.code if lot else "", "deadlineAt": _iso(award.deadline_at)})
+    return {"items": items}
 
 
 @router.get("/my/orders/{order_id}")
@@ -1290,7 +1321,7 @@ def cancel_lot(lot_id: str, body: DecisionIn, principal: Principal = Depends(req
 
 
 @router.post("/admin/lots/{lot_id}/review")
-def review_lot(lot_id: str, body: DecisionIn, principal: Principal = Depends(require_roles("R-PRC")), session: Session = Depends(get_db)):
+def review_lot(lot_id: str, body: DecisionIn, principal: Principal = Depends(require_roles("R-PRC", "R-OPR")), session: Session = Depends(get_db)):
     lot = session.get(Lot, lot_id)
     approval = Approval(
         type="REVIEW",
@@ -1307,7 +1338,7 @@ def review_lot(lot_id: str, body: DecisionIn, principal: Principal = Depends(req
 
 
 @router.get("/admin/awards")
-def admin_awards(principal: Principal = Depends(require_roles("R-OPR", "R-APR", "R-FIN")), session: Session = Depends(get_db)):
+def admin_awards(principal: Principal = Depends(require_roles("R-OPR", "R-APR", "R-FIN", "R-DEMO")), session: Session = Depends(get_db)):
     awards = session.query(Award).order_by(Award.offered_at.desc()).limit(100).all()
     items = []
     for award in awards:

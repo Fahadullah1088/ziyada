@@ -9,6 +9,7 @@ import { carArt } from "@/lib/cars";
 import { t } from "@/lib/i18n";
 
 type Detail = LotCard & {
+  minNext: Money | null;
   history: { seq: number; handle: number; amount: Money; kind: string; serverTs: string }[];
   me: { authenticated?: boolean; leading?: boolean; myTopBid?: Money | null; proxyMax?: Money | null; awardId?: string; awardState?: string };
   priceBuild: { lines: { code: string; amount: Money; vat: Money }[]; grand: Money; vat: Money } | null;

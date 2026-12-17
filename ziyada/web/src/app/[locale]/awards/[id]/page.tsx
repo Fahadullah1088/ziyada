@@ -6,36 +6,60 @@ import Link from "next/link";
 import { BuyerChrome, Chip, href, useLocale } from "@/components/Chrome";
 import { Countdown } from "@/components/Lots";
 import { api, sar, type Money } from "@/lib/api";
+import { carArt } from "@/lib/cars";
 
 type Award = {
   id: string; state: string; rank: number; price: Money; deposit: Money; securityApplied: Money; payNow: Money; deadlineAt: string;
-  priceBuild: { grand: Money; lines: { code: string; amount: Money }[] };
-  lot: { code: string };
+  priceBuild: { grand: Money }; orderId: string | null;
+  lot: { code: string; vehicle: { model: string; modelEn?: string; modelYear: number; colour: string } };
 };
 
 export default function AwardPage() {
   const { id } = useParams<{ id: string }>();
   const locale = useLocale();
   const [award, setAward] = useState<Award | null>(null);
+  const [error, setError] = useState("");
   const load = () => api<Award>(`/api/v1/my/awards/${id}`).then(setAward);
   useEffect(() => { load(); }, [id]);
   if (!award) return <BuyerChrome><p>…</p></BuyerChrome>;
   async function pay() {
+    setError("");
     const payment = await api<{ checkoutPath?: string; status?: string }>(`/api/v1/my/awards/${id}/deposit-payments`, { method: "POST" });
     if (payment.checkoutPath) window.location.href = payment.checkoutPath;
     else load();
   }
+  async function decline() {
+    await api(`/api/v1/my/awards/${id}/decline`, { method: "POST", json: { decision: "DECLINE", reason: "Buyer declined" } });
+    load();
+  }
   return (
     <BuyerChrome>
-      <Chip tone={award.state === "OFFERED" ? "amber" : award.state === "ACCEPTED" ? "navy" : "red"}>{award.state}</Chip>
-      <h1 className="mt-3 text-3xl font-semibold text-navy">{locale === "ar" ? "الترسية" : "Award"} · {award.lot.code}</h1>
-      <p className="mt-2 text-mute">{locale === "ar" ? "المرتبة" : "Rank"} {award.rank}</p>
-      <div className="mt-4 text-4xl font-semibold text-navy num">{sar(award.price)} SAR</div>
-      <p className="mt-2">{locale === "ar" ? "المتبقي للعربون" : "Deposit still to pay"}: <span className="num font-semibold">{sar(award.payNow)}</span></p>
-      <p className="text-sm text-mute">{locale === "ar" ? "خُصم من الضمان" : "Security applied"} {sar(award.securityApplied)} · {locale === "ar" ? "ينتهي خلال" : "Window"} <Countdown endAt={award.deadlineAt} /></p>
-      <p className="mt-4 text-sm">{locale === "ar" ? "الإجمالي شامل الضريبة" : "Total incl. VAT"} <span className="num font-semibold">{sar(award.priceBuild.grand)}</span></p>
-      {award.state === "OFFERED" && <button type="button" onClick={pay} className="mt-4 h-12 rounded-lg bg-navy px-5 text-white">{locale === "ar" ? "ادفع العربون" : "Pay the deposit"}</button>}
-      {award.state === "ACCEPTED" && <Link href={href(locale, "/account")} className="mt-4 inline-flex text-navy underline">{locale === "ar" ? "تابع الطلب من الحساب" : "Track the order from your account"}</Link>}
+      <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+        <div className="overflow-hidden rounded-3xl border border-line bg-white">
+          <img src={carArt(award.lot.vehicle.modelEn).shots[0]} alt="" className="aspect-[16/9] w-full object-cover" />
+          <div className="p-5">
+            <Chip tone={award.state === "OFFERED" ? "amber" : award.state === "ACCEPTED" ? "green" : "red"}>{award.state}</Chip>
+            <h1 className="mt-3 text-3xl font-semibold text-navy">{award.lot.vehicle.model} {award.lot.vehicle.modelYear}</h1>
+            <p className="text-mute">{award.lot.code} · {locale === "ar" ? "المرتبة" : "Rank"} {award.rank}</p>
+          </div>
+        </div>
+        <aside className="h-fit rounded-3xl border border-line bg-white p-5">
+          <div className="text-xs text-mute">{locale === "ar" ? "سعر الترسية" : "Award price"}</div>
+          <div className="num text-4xl font-semibold text-navy">{sar(award.price)} <span className="text-base text-mute">SAR</span></div>
+          <p className="mt-3">{locale === "ar" ? "المتبقي للعربون" : "Deposit still to pay"}: <span className="num font-semibold">{sar(award.payNow)}</span></p>
+          <p className="text-sm text-mute">{locale === "ar" ? "خُصم من الضمان" : "Security applied"} {sar(award.securityApplied)}</p>
+          <p className="mt-2 text-sm text-mute">{locale === "ar" ? "ينتهي خلال" : "Window"} <Countdown endAt={award.deadlineAt} /></p>
+          <p className="mt-4 text-sm">{locale === "ar" ? "الإجمالي شامل الضريبة" : "Total incl. VAT"} <span className="num font-semibold">{sar(award.priceBuild.grand)}</span></p>
+          {award.state === "OFFERED" && (
+            <div className="mt-4 flex gap-2">
+              <button type="button" onClick={pay} className="h-12 flex-1 rounded-lg bg-navy text-white">{locale === "ar" ? "ادفع العربون" : "Pay the deposit"}</button>
+              <button type="button" onClick={decline} className="h-12 rounded-lg border border-line px-4">{locale === "ar" ? "اعتذر" : "Decline"}</button>
+            </div>
+          )}
+          {award.orderId && <Link href={href(locale, `/orders/${award.orderId}`)} className="mt-4 flex h-12 items-center justify-center rounded-lg bg-signal font-semibold text-navy">{locale === "ar" ? "تابع الطلب" : "Track the order"}</Link>}
+          {error && <p className="mt-2 text-sm text-alert-text">{error}</p>}
+        </aside>
+      </div>
     </BuyerChrome>
   );
 }

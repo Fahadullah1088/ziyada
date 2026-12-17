@@ -40,7 +40,10 @@ class Base(DeclarativeBase):
 
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, future=True)
-WRITE_LOCK = threading.RLock()
+# A plain lock, not a re-entrant one. FastAPI runs the start and the end of a
+# request on different worker threads, and only a plain lock can be released
+# by the thread that did not acquire it.
+WRITE_LOCK = threading.Lock()
 
 
 @contextmanager

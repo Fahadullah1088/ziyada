@@ -13,11 +13,13 @@ export default function CataloguePage() {
   const [lane, setLane] = useState("");
   const [view, setView] = useState<"live" | "sold" | "all">("live");
   const [q, setQ] = useState("");
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     const params = new URLSearchParams();
     if (lane) params.set("lane", lane);
     if (q) params.set("q", q);
-    api<{ items: LotCard[] }>(`/api/v1/catalogue/lots?${params}`).then((data) => setLots(data.items));
+    setReady(false);
+    api<{ items: LotCard[] }>(`/api/v1/catalogue/lots?${params}`).then((data) => setLots(data.items)).finally(() => setReady(true));
   }, [lane, q]);
   const shown = lots.filter((lot) => {
     if (model && lot.vehicle.modelEn !== model) return false;
@@ -30,7 +32,7 @@ export default function CataloguePage() {
     <BuyerChrome>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-mute">Geely</p>
+          <p className="text-sm text-mute">{locale === "ar" ? "هيونداي · رينو · جيلي" : "Hyundai · Renault · Geely"}</p>
           <h1 className="text-3xl font-semibold text-navy">{locale === "ar" ? "السيارات" : "Cars"}</h1>
         </div>
         <input value={q} onChange={(event) => setQ(event.target.value)} placeholder={locale === "ar" ? "ابحث عن طراز" : "Search a model"} className="h-11 w-full rounded-full border border-line bg-white px-4 sm:w-64" />
@@ -51,7 +53,7 @@ export default function CataloguePage() {
           <button key={item} type="button" onClick={() => setModel(item)} className={`${pill(model === item)} shrink-0`}>{item}</button>
         ))}
       </div>
-      {shown.length === 0 ? <p className="text-mute">{locale === "ar" ? "لا توجد سيارات بهذا الاختيار." : "No cars match this view."}</p> : <LotGrid lots={shown} />}
+      {!ready ? <p className="text-mute">…</p> : shown.length === 0 ? <p className="text-mute">{locale === "ar" ? "لا توجد سيارات بهذا الاختيار." : "No cars match this view."}</p> : <LotGrid lots={shown} />}
     </BuyerChrome>
   );
 }

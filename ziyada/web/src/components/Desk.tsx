@@ -49,7 +49,7 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 }
 
 function Dashboard() {
-  const [data, setData] = useState<{ live: number; closingSoon: number; awards: number; review: number; stuck: string[]; lots: { code: string; state: string; reserveSet: boolean; currentPrice: Money | null; minimumBid: Money; proxyActive: number; reserve?: Money }[] } | null>(null);
+  const [data, setData] = useState<{ live: number; closingSoon: number; awards: number; review: number; stuck: string[]; lots: { id: string; code: string; state: string; reserveSet: boolean; currentPrice: Money | null; minimumBid: Money; proxyActive: number; reserve?: Money }[] } | null>(null);
   useEffect(() => { api<typeof data>("/api/v1/admin/dashboard").then(setData); }, []);
   if (!data) return <p>…</p>;
   return (
@@ -71,6 +71,9 @@ function Dashboard() {
                 <td>{lot.reserveSet ? "Reserve set" : "No reserve"}</td>
                 <td>{lot.reserve ? sar(lot.reserve) : ""}</td>
                 <td>proxy {lot.proxyActive}</td>
+                <td>{lot.state === "PENDING_REVIEW" && (
+                  <button type="button" className="rounded-lg bg-navy px-2 py-1 text-xs text-white" onClick={async () => { await api(`/api/v1/admin/lots/${lot.id}/review`, { method: "POST", json: { decision: "ACCEPT_TOP_BID", reason: "Accept the top bid" } }); }}>Accept top</button>
+                )}</td>
               </tr>
             ))}
           </tbody>
@@ -140,8 +143,9 @@ function Approvals() {
 
 function Awards() {
   const [items, setItems] = useState<{ id: string; lotCode: string; state: string; rank: number; price: Money; deadlineAt: string }[]>([]);
-  useEffect(() => { api<{ items: typeof items }>("/api/v1/admin/awards").then((data) => setItems(data.items)); }, []);
-  return <Card title="Awards and cascade"><table className="w-full text-sm"><tbody>{items.map((row) => <tr key={row.id} className="border-t border-line"><td>{row.lotCode}</td><td>#{row.rank}</td><td>{row.state}</td><td className="num">{sar(row.price)}</td></tr>)}</tbody></table></Card>;
+  const load = () => api<{ items: typeof items }>("/api/v1/admin/awards").then((data) => setItems(data.items));
+  useEffect(() => { load(); }, []);
+  return <Card title="Awards and cascade"><table className="w-full text-sm"><tbody>{items.map((row) => <tr key={row.id} className="border-t border-line"><td>{row.lotCode}</td><td>#{row.rank}</td><td>{row.state}</td><td className="num">{sar(row.price)}</td>{row.state === "OFFERED" && <td><button type="button" className="text-xs underline" onClick={async () => { await ensureDemo(); await api(`/api/v1/demo/awards/${row.id}/force-lapse`, { method: "POST" }); load(); }}>Force lapse</button></td>}</tr>)}</tbody></table></Card>;
 }
 
 function Orders() {
@@ -153,8 +157,10 @@ function Orders() {
 
 function Bidders() {
   const [items, setItems] = useState<{ id: string; name: string; status: string; strikes: number; limit: Money }[]>([]);
-  useEffect(() => { api<{ items: typeof items }>("/api/v1/admin/bidders").then((data) => setItems(data.items)); }, []);
-  return <Card title="Bidders"><table className="w-full text-sm"><tbody>{items.map((row) => <tr key={row.id} className="border-t border-line"><td>{row.name}</td><td>{row.status}</td><td>strikes {row.strikes}</td><td className="num">{sar(row.limit)}</td></tr>)}</tbody></table></Card>;
+  const [note, setNote] = useState("");
+  const load = () => api<{ items: typeof items }>("/api/v1/admin/bidders").then((data) => setItems(data.items));
+  useEffect(() => { load(); }, []);
+  return <Card title="Bidders">{note && <p className="mb-2 text-sm text-alert-text">{note}</p>}<table className="w-full text-sm"><tbody>{items.map((row) => <tr key={row.id} className="border-t border-line"><td>{row.name}</td><td>{row.status}</td><td>strikes {row.strikes}</td><td className="num">{sar(row.limit)}</td><td><button type="button" className="text-xs underline" onClick={async () => { try { await api(`/api/v1/admin/bidders/${row.id}/suspend`, { method: "POST", json: { decision: row.status === "SUSPENDED" ? "UNSUSPEND" : "SUSPEND", reason: "Demo action" } }); setNote(""); load(); } catch { setNote("Only an admin or approver can suspend a bidder."); } }}>{row.status === "SUSPENDED" ? "Unsuspend" : "Suspend"}</button></td></tr>)}</tbody></table></Card>;
 }
 
 function Disputes() {
@@ -240,10 +246,14 @@ export function ConsignorDesk() {
         <h2 className="font-semibold">{locale === "ar" ? "إرسال سيارة" : "Submit a car"}</h2>
         <input className="num mt-2 h-11 w-full rounded-lg border border-line px-3" value={vin} onChange={(e) => setVin(e.target.value)} />
         <button type="button" className="mt-2 h-11 rounded-lg bg-navy px-4 text-white" onClick={async () => {
-          const result = await api<{ status: string; rejectionCodes?: string[] }>("/api/v1/consignor/submissions", { method: "POST", json: { vin, brandEn: "Lumen", modelEn: "City", modelYear: 2026, listPriceHalalas: "9000000", floorHalalas: "7500000", odometerKm: 12 } });
+          const result = await api<{ status: string; rejectionCodes?: string[] }>("/api/v1/consignor/submissions", { method: "POST", json: { vin, brandEn: "Geely", modelEn: "Cityray", modelYear: 2026, listPriceHalalas: "9000000", floorHalalas: "7500000", odometerKm: 12 } });
           setNote(result.rejectionCodes?.length ? `${result.status}: ${result.rejectionCodes.join(", ")}` : result.status);
           load();
         }}>{locale === "ar" ? "إرسال" : "Submit"}</button>
+        <button type="button" className="ms-2 mt-2 h-11 rounded-lg border border-line px-4" onClick={async () => {
+          const result = await api<{ net: Money; status: string }>("/api/v1/consignor/settlements", { method: "POST" });
+          setNote(`${result.status} · ${sar(result.net)}`);
+        }}>{locale === "ar" ? "مسودة تسوية" : "Draft settlement"}</button>
         {note && <p className="mt-2 text-sm">{note}</p>}
       </div>
     </StaffFrame>

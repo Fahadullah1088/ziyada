@@ -55,6 +55,10 @@ export default function WalletPage() {
           ))}
         </div>
         <button type="button" onClick={topUp} className="mt-4 h-12 rounded-lg bg-navy px-5 text-white">{locale === "ar" ? "الدفع عبر البوابة التجريبية" : "Pay on the demo gateway"}</button>
+        <button type="button" className="ms-2 mt-4 h-12 rounded-lg border border-line px-5" onClick={async () => {
+          await api("/api/v1/wallet/withdrawals", { method: "POST", json: { amountHalalas: String(Number(tier) * 100) } });
+          load();
+        }}>{locale === "ar" ? "سحب المبلغ المتاح" : "Withdraw this amount"}</button>
       </div>
       <ul className="mt-4 space-y-2 text-sm">
         {wallet.payments.map((payment) => <li key={payment.id} className="flex justify-between rounded-lg border border-line bg-white px-3 py-2"><span>{payment.purpose}</span><span className="num">{sar(payment.amount)} · {payment.status}</span></li>)}
