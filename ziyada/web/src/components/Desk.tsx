@@ -322,7 +322,7 @@ export function ManageDesk() {
               const width = (value: number) => `${Math.max(8, (value / list) * 100)}%`;
               return (
                 <div key={brand.brand} className="rounded-xl border border-line bg-white p-4">
-                  <div className="mb-2 font-medium">{brand.brand}</div>
+                  <div className="mb-2 font-medium">{locale === "ar" ? ({ Hyundai: "هيونداي", Renault: "رينو", Geely: "جيلي" }[brand.brand] || brand.brand) : brand.brand}</div>
                   <Bar label={copy(locale, "المعلن", "List")} width="100%" tone="bg-navy" />
                   <Bar label={copy(locale, "الأساس", "Baseline")} width={width(base)} tone="bg-amber" />
                   <Bar label={copy(locale, "المحقق", "Realised")} width={width(realised)} tone="bg-signal" />
