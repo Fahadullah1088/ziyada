@@ -60,6 +60,12 @@ export function statusLabel(locale: string, status: string) {
     PDI: "الفحص",
     REGISTRATION: "التسجيل",
     HANDOVER: "التسليم",
+    COMPLETED: "مكتمل",
+    REQUESTED: "مطلوب",
+    DRAFT: "مسودة",
+    PUBLISH: "نشر",
+    CANCEL: "إلغاء",
+    REVIEW: "مراجعة",
   };
   const en: Record<string, string> = {
     REGISTERED: "Registered",
@@ -93,6 +99,12 @@ export function statusLabel(locale: string, status: string) {
     PDI: "Inspection",
     REGISTRATION: "Registration",
     HANDOVER: "Handover",
+    COMPLETED: "Completed",
+    REQUESTED: "Requested",
+    DRAFT: "Draft",
+    PUBLISH: "Publish",
+    CANCEL: "Cancel",
+    REVIEW: "Review",
   };
   return (locale === "en" ? en : ar)[status] || status;
 }
@@ -110,6 +122,28 @@ export function specLabel(locale: string, value: string) {
     "Demo Yard": "ساحة العرض",
   };
   return map[value] || value;
+}
+
+export function auditLabel(locale: string, action: string) {
+  const ar: Record<string, string> = {
+    "bidder.registered": "تسجيل مزايد",
+    "bidder.verified": "توثيق مزايد",
+    "bidder.suspend": "إيقاف مزايد",
+    "lot.created": "إنشاء مزاد",
+    "lot.publish_requested": "طلب نشر",
+    "lot.priced": "تسعير مزاد",
+    "approval.decided": "قرار اعتماد",
+  };
+  const en: Record<string, string> = {
+    "bidder.registered": "Bidder registered",
+    "bidder.verified": "Bidder verified",
+    "bidder.suspend": "Bidder suspended",
+    "lot.created": "Lot created",
+    "lot.publish_requested": "Publish requested",
+    "lot.priced": "Lot priced",
+    "approval.decided": "Approval decided",
+  };
+  return (locale === "en" ? en : ar)[action] || action;
 }
 
 export function bidError(locale: string, code: string) {

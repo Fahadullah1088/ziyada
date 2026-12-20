@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import random
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import text
@@ -19,6 +20,7 @@ from .models import (
     Award,
     Bidder,
     Distributor,
+    RefreshToken,
     Lot,
     Order,
     OrderGate,
@@ -33,6 +35,10 @@ from .trade import GATES
 PASSWORD = "ZiyadaDemo!2026"
 TOTP_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
 NOW = datetime.now(timezone.utc)
+
+
+def stable_id(key: str) -> str:
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"https://ziyada.demo/{key}"))
 
 CATALOGUE = [
     ("ZY-DEMO-01", "Hyundai", "هيونداي", "Tucson", "توسان", "Premium", "بريميوم", "SUV", 2026, "Green", "أخضر", 140, 128_000, 95_000, 110_000, "A", 45, "#0E3B32"),
@@ -53,6 +59,8 @@ CATALOGUE = [
 def wipe(session: Session) -> None:
     session.execute(text("PRAGMA foreign_keys=OFF"))
     for table in reversed(Base.metadata.sorted_tables):
+        if table.name == "refresh_token":
+            continue
         session.execute(table.delete())
     session.execute(text("PRAGMA foreign_keys=ON"))
     session.flush()
@@ -66,6 +74,7 @@ def ensure(session: Session) -> None:
 
 def seed(session: Session) -> None:
     operator = Distributor(
+        id=stable_id("distributor-operator"),
         kind="OPERATOR",
         legal_name_ar="الوكيل التجريبي",
         legal_name_en="Demo Distributor",
@@ -74,6 +83,7 @@ def seed(session: Session) -> None:
         branding={"displayAr": "زيادة × الوكيل التجريبي", "displayEn": "Ziyada × Demo Distributor"},
     )
     partner = Distributor(
+        id=stable_id("distributor-partner"),
         kind="CONSIGNOR",
         legal_name_ar="مخزون الشريك",
         legal_name_en="Partner Stock",
@@ -109,6 +119,7 @@ def seed(session: Session) -> None:
     user_ids = {}
     for key, (role, ar, en, dist, kind) in users.items():
         user = User(
+            id=stable_id(f"user-{key}"),
             kind=kind,
             distributor_id=dist,
             email=f"{key}@demo.ziyada",
@@ -123,9 +134,9 @@ def seed(session: Session) -> None:
         session.add(UserRole(user_id=user.id, role=role))
         user_ids[key] = user.id
 
-    sara = _bidder(session, "+966511110001", "سارة الدوسري", "Sara Al-Dosari", qualified=True)
-    omar = _bidder(session, "+966511110002", "عمر الحربي", "Omar Al-Harbi", qualified=True)
-    _bidder(session, "+966511110099", "شركة الأسطول التجريبي", "Demo Fleet Co", qualified=True, corporate=True)
+    sara = _bidder(session, "+966511110001", "سارة الدوسري", "Sara Al-Dosari", qualified=True, bidder_id=stable_id("bidder-sara"))
+    omar = _bidder(session, "+966511110002", "عمر الحربي", "Omar Al-Harbi", qualified=True, bidder_id=stable_id("bidder-omar"))
+    _bidder(session, "+966511110099", "شركة الأسطول التجريبي", "Demo Fleet Co", qualified=True, corporate=True, bidder_id=stable_id("bidder-fleet"))
 
     vehicles = {}
     for spec in CATALOGUE:
@@ -203,8 +214,17 @@ def seed(session: Session) -> None:
     session.flush()
 
 
-def _bidder(session: Session, mobile: str, name_ar: str, name_en: str, qualified: bool, corporate: bool = False) -> Bidder:
+def prune_refresh_tokens(session: Session) -> None:
+    known = {row[0] for row in session.query(Bidder.id)} | {row[0] for row in session.query(User.id)}
+    for row in session.query(RefreshToken).all():
+        if row.principal_id not in known:
+            session.delete(row)
+    session.flush()
+
+
+def _bidder(session: Session, mobile: str, name_ar: str, name_en: str, qualified: bool, corporate: bool = False, bidder_id: str | None = None) -> Bidder:
     bidder = Bidder(
+        id=bidder_id or new_id(),
         type="CORPORATE" if corporate else "RETAIL",
         mobile=mobile,
         status="QUALIFIED" if qualified else "REGISTERED",

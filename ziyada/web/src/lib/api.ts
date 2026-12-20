@@ -39,6 +39,30 @@ export class ApiError extends Error {
   }
 }
 
+let refreshing: Promise<Session | null> | null = null;
+
+async function refreshSession(): Promise<Session | null> {
+  if (!refreshing) {
+    refreshing = (async () => {
+      const session = loadSession();
+      if (!session?.refreshToken) return null;
+      const response = await fetch("/api/v1/auth/refresh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken: session.refreshToken }),
+      });
+      if (!response.ok) return null;
+      const body = (await response.json()) as Partial<Session>;
+      const next = { ...session, ...body };
+      saveSession(next);
+      return next;
+    })().finally(() => {
+      refreshing = null;
+    });
+  }
+  return refreshing;
+}
+
 export async function api<T = Record<string, unknown>>(path: string, init: RequestInit & { json?: unknown; retried?: boolean } = {}): Promise<T> {
   const session = loadSession();
   const headers = new Headers(init.headers);
@@ -53,7 +77,8 @@ export async function api<T = Record<string, unknown>>(path: string, init: Reque
     body: json !== undefined ? JSON.stringify(json) : request.body,
   });
   if (response.status === 401 && session?.accessToken && !init.retried) {
-    saveSession(null);
+    const renewed = session.refreshToken ? await refreshSession() : null;
+    if (!renewed) saveSession(null);
     return api<T>(path, { ...init, retried: true });
   }
   if (response.status === 204) return {} as T;

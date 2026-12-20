@@ -96,3 +96,25 @@ def test_register_verify_fund_and_bid_without_leaking_the_reserve():
         kpis = client.get("/api/v1/admin/reports/kpis", headers=pricing_headers)
         assert kpis.status_code == 200
         assert kpis.json()["sold"] == 48
+
+
+def test_demo_reset_keeps_signed_in_staff_and_buyers():
+    with TestClient(app) as client:
+        operator = client.post("/api/v1/demo/personas/operator/session").json()
+        sara = client.post("/api/v1/demo/personas/sara/session").json()
+        presenter = client.post("/api/v1/demo/personas/demo/session").json()
+        reset = client.post("/api/v1/demo/reset", headers={"Authorization": f"Bearer {presenter['accessToken']}"})
+        assert reset.status_code == 200, reset.text
+
+        staff = client.get("/api/v1/me", headers={"Authorization": f"Bearer {operator['accessToken']}"})
+        assert staff.status_code == 200, staff.text
+        assert staff.json()["email"] == "operator@demo.ziyada"
+
+        buyer = client.get("/api/v1/me", headers={"Authorization": f"Bearer {sara['accessToken']}"})
+        assert buyer.status_code == 200, buyer.text
+        assert buyer.json()["mobile"] == "+966511110001"
+
+        renewed = client.post("/api/v1/auth/refresh", json={"refreshToken": operator["refreshToken"]})
+        assert renewed.status_code == 200, renewed.text
+        again = client.get("/api/v1/me", headers={"Authorization": f"Bearer {renewed.json()['accessToken']}"})
+        assert again.status_code == 200, again.text

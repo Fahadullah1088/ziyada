@@ -5,7 +5,11 @@ import { useEffect, useState } from "react";
 import { Mark } from "./Mark";
 import { href, useLocale } from "./Chrome";
 import { api, idem, loadSession, sar, saveSession, type Money } from "@/lib/api";
-import { lotStateLabel, statusLabel } from "@/lib/labels";
+import { auditLabel, lotStateLabel, statusLabel } from "@/lib/labels";
+
+const OPS_ROLES = ["R-OPR", "R-PRC", "R-APR", "R-FIN", "R-OPS", "R-CMP", "R-ADM", "R-DEMO"];
+const MANAGE_ROLES = ["R-MGT", "R-PRC", "R-ADM"];
+const CONSIGNOR_ROLES = ["R-CSG"];
 
 const OPS: [string, string, string][] = [
   ["", "لوحة", "Dashboard"],
@@ -27,24 +31,46 @@ function copy(locale: string, ar: string, en: string) {
 export function OpsDesk({ screen }: { screen: string }) {
   const locale = useLocale();
   return (
-    <StaffFrame title={copy(locale, "التشغيل", "Operations")} items={OPS.map(([path, ar, en]) => [path ? `/ops/${path}` : "/ops", locale === "ar" ? ar : en])}>
+    <StaffFrame title={copy(locale, "التشغيل", "Operations")} roles={OPS_ROLES} items={OPS.map(([path, ar, en]) => [path ? `/ops/${path}` : "/ops", locale === "ar" ? ar : en])}>
       {screen === "inventory" ? <Inventory /> : screen === "builder" ? <Builder /> : screen === "approvals" ? <Approvals /> : screen === "awards" ? <Awards /> : screen === "orders" ? <Orders /> : screen === "bidders" ? <Bidders /> : screen === "disputes" ? <Disputes /> : screen === "audit" ? <Audit /> : screen === "settings" ? <Settings /> : <Dashboard />}
     </StaffFrame>
   );
 }
 
-function StaffFrame({ title, items, children, open }: { title: string; items: string[][]; children: React.ReactNode; open?: boolean }) {
+function StaffFrame({ title, items, children, open, roles }: { title: string; items: string[][]; children: React.ReactNode; open?: boolean; roles?: string[] }) {
   const locale = useLocale();
-  const [gate, setGate] = useState<"loading" | "ok" | "anon">(open ? "ok" : "loading");
+  const [gate, setGate] = useState<"loading" | "ok" | "anon" | "role">(open ? "ok" : "loading");
   useEffect(() => {
     if (open) return;
     if (!loadSession()) {
       setGate("anon");
       return;
     }
-    api<{ kind?: string }>("/api/v1/me").then((me) => setGate(me.kind === "buyer" ? "anon" : "ok")).catch(() => setGate("anon"));
-  }, [open]);
+    api<{ kind?: string; roles?: string[] }>("/api/v1/me").then((me) => {
+      if (me.kind === "buyer") {
+        setGate("anon");
+        return;
+      }
+      if (roles && !(me.roles || []).some((role) => roles.includes(role))) {
+        setGate("role");
+        return;
+      }
+      setGate("ok");
+    }).catch(() => setGate("anon"));
+  }, [open, roles]);
   if (gate === "loading") return <p className="p-6">…</p>;
+  if (gate === "role") {
+    return (
+      <div className="mx-auto max-w-md p-8">
+        <h1 className="text-2xl font-semibold text-navy">{copy(locale, "هذا الدور لا يفتح هذه الشاشة", "This role cannot open this screen")}</h1>
+        <p className="mt-2 text-sm text-mute">{copy(locale, "بدّل الشخصية من لوحة العرض، أو سجّل الدخول بالحساب المناسب.", "Switch persona from the demo panel, or sign in with the matching account.")}</p>
+        <div className="mt-4 flex gap-3 text-sm">
+          <Link className="rounded-lg bg-navy px-4 py-2 text-white" href={href(locale, "/demo")}>{copy(locale, "لوحة العرض", "Demo panel")}</Link>
+          <Link className="rounded-lg border border-line px-4 py-2" href={href(locale, "/staff")}>{copy(locale, "دخول الموظفين", "Staff sign-in")}</Link>
+        </div>
+      </div>
+    );
+  }
   if (gate === "anon") {
     return (
       <div className="mx-auto max-w-md p-8">
@@ -186,7 +212,7 @@ function Approvals() {
   const load = () => api<{ items: typeof items }>("/api/v1/admin/approvals").then((data) => setItems(data.items)).catch(() => setError(copy(locale, "الاعتمادات لدور المعتمد أو المشغّل.", "Approvals are for the approver or operator role.")));
   useEffect(() => { load(); }, []);
   if (error) return <LoadError message={error} />;
-  return <Card title={copy(locale, "الاعتماد الرباعي", "Four-eyes")}>{items.length === 0 && <p className="text-sm text-mute">{copy(locale, "لا طلبات اعتماد.", "No approval requests.")}</p>}{items.map((row) => <div key={row.id} className="flex items-center justify-between border-t border-line py-2 text-sm"><span>{row.type} · {statusLabel(locale, row.status)}</span>{row.status === "PENDING" && <button type="button" className="rounded-lg bg-navy px-3 py-1 text-white" onClick={async () => { await api(`/api/v1/admin/approvals/${row.id}/decide`, { method: "POST", json: { decision: "APPROVE", reason: "Approved in the demo" } }); load(); }}>{copy(locale, "اعتماد", "Approve")}</button>}</div>)}</Card>;
+  return <Card title={copy(locale, "الاعتماد الرباعي", "Four-eyes")}>{items.length === 0 && <p className="text-sm text-mute">{copy(locale, "لا طلبات اعتماد.", "No approval requests.")}</p>}{items.map((row) => <div key={row.id} className="flex items-center justify-between border-t border-line py-2 text-sm"><span>{statusLabel(locale, row.type)} · {statusLabel(locale, row.status)}</span>{row.status === "PENDING" && <button type="button" className="rounded-lg bg-navy px-3 py-1 text-white" onClick={async () => { await api(`/api/v1/admin/approvals/${row.id}/decide`, { method: "POST", json: { decision: "APPROVE", reason: "Approved in the demo" } }); load(); }}>{copy(locale, "اعتماد", "Approve")}</button>}</div>)}</Card>;
 }
 
 function Awards() {
@@ -234,16 +260,37 @@ function Audit() {
   const [error, setError] = useState("");
   useEffect(() => { api<{ items: typeof items }>("/api/v1/admin/audit-events").then((data) => setItems(data.items)).catch(() => setError(copy(locale, "تعذر تحميل السجل.", "The audit chain could not be loaded."))); }, [locale]);
   if (error) return <LoadError message={error} />;
-  return <Card title={copy(locale, "سلسلة التدقيق", "Audit chain")}>{items.map((row) => <div key={row.id} className="border-t border-line py-2 text-xs"><div>{row.action}</div><div className="num text-mute">{row.hash.slice(0, 16)}</div></div>)}</Card>;
+  return <Card title={copy(locale, "سلسلة التدقيق", "Audit chain")}>{items.map((row) => <div key={row.id} className="border-t border-line py-2 text-xs"><div>{auditLabel(locale, row.action)}</div><div className="num text-mute">{row.hash.slice(0, 16)}</div></div>)}</Card>;
 }
 
 function Settings() {
   const locale = useLocale();
-  const [data, setData] = useState<Record<string, unknown> | null>(null);
+  const [data, setData] = useState<{ terms: string; privacy: string; auctionTerms: string; ladder: { from: number; to: number | null; increment: number }[]; premiumBp: number; docFee: Money; vatBp: number; securityRequired: Money; softCloseSeconds: number } | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => { api<Record<string, unknown>>("/api/v1/admin/settings").then(setData).catch(() => setError(copy(locale, "الإعدادات لدور المدير.", "Settings are for the admin role."))); }, [locale]);
+  useEffect(() => { api<NonNullable<typeof data>>("/api/v1/admin/settings").then(setData).catch(() => setError(copy(locale, "تعذر تحميل الإعدادات.", "Settings could not be loaded."))); }, [locale]);
   if (error) return <LoadError message={error} />;
-  return <Card title={copy(locale, "الإعدادات السارية", "Effective settings")}><pre className="overflow-auto text-xs">{JSON.stringify(data, null, 2)}</pre></Card>;
+  if (!data) return <p>…</p>;
+  const rows: [string, string][] = [
+    [copy(locale, "شروط المنصة", "Platform terms"), data.terms],
+    [copy(locale, "إشعار الخصوصية", "Privacy notice"), data.privacy],
+    [copy(locale, "شروط المزاد", "Auction terms"), data.auctionTerms],
+    [copy(locale, "عمولة المشتري", "Buyer premium"), `${data.premiumBp / 100}%`],
+    [copy(locale, "رسوم التوثيق", "Documentation fee"), `${sar(data.docFee)} SAR`],
+    [copy(locale, "ضريبة القيمة المضافة", "VAT"), `${data.vatBp / 100}%`],
+    [copy(locale, "ضمان المزايدة", "Bid security"), `${sar(data.securityRequired)} SAR`],
+    [copy(locale, "الإغلاق المرن", "Soft close"), `${data.softCloseSeconds} ${copy(locale, "ثانية", "seconds")}`],
+  ];
+  return (
+    <Card title={copy(locale, "الإعدادات السارية", "Effective settings")}>
+      <dl className="space-y-2 text-sm">
+        {rows.map(([label, value]) => <div key={label} className="flex justify-between gap-4 border-t border-line py-2"><dt className="text-mute">{label}</dt><dd className="num font-medium text-navy">{value}</dd></div>)}
+      </dl>
+      <h3 className="mb-2 mt-4 text-sm font-semibold text-navy">{copy(locale, "سلّم الزيادة", "Bid ladder")}</h3>
+      <ul className="space-y-1 text-sm">
+        {data.ladder.map((step) => <li key={`${step.from}-${step.increment}`} className="num">{step.from.toLocaleString("en-US")} – {step.to == null ? copy(locale, "فأعلى", "and above") : step.to.toLocaleString("en-US")} · {copy(locale, "زيادة", "increment")} {step.increment.toLocaleString("en-US")}</li>)}
+      </ul>
+    </Card>
+  );
 }
 
 export function ManageDesk() {
@@ -252,7 +299,7 @@ export function ManageDesk() {
   const [error, setError] = useState("");
   useEffect(() => { api<typeof data>("/api/v1/admin/reports/kpis").then(setData).catch(() => setError(copy(locale, "نتائج الإدارة لدور الإدارة.", "Management results need the management role."))); }, [locale]);
   return (
-    <StaffFrame title={copy(locale, "الإدارة", "Management")} items={[["/manage", copy(locale, "النتائج", "Results")], ["/demo", copy(locale, "العرض", "Demo")]]}>
+    <StaffFrame title={copy(locale, "الإدارة", "Management")} roles={MANAGE_ROLES} items={[["/manage", copy(locale, "النتائج", "Results")], ["/demo", copy(locale, "العرض", "Demo")]]}>
       <div className="mb-3 inline-flex rounded-full bg-demo/10 px-3 py-1 text-xs font-medium text-demo">{copy(locale, "بيانات عرض", "Demo data")}</div>
       {error && <LoadError message={error} />}
       {data && (
@@ -304,7 +351,7 @@ export function ConsignorDesk() {
   const load = () => api<typeof data>("/api/v1/consignor/dashboard").then(setData).catch(() => setNote(copy(locale, "هذه الشاشة لحساب المُودِع.", "This screen is for the consignor account.")));
   useEffect(() => { load(); }, []);
   return (
-    <StaffFrame title={locale === "ar" ? "المُودِع" : "Consignor"} items={[["/consignor", locale === "ar" ? "وحداتي" : "My units"]]}>
+    <StaffFrame title={locale === "ar" ? "المُودِع" : "Consignor"} roles={CONSIGNOR_ROLES} items={[["/consignor", locale === "ar" ? "وحداتي" : "My units"]]}>
       <p className="mb-4 text-sm text-mute">{locale === "ar" ? "ترى المزايدات، ولا ترى هوية المزايد." : "You see bids. You never see who is bidding."}</p>
       {data && <p className="mb-3 text-sm">{locale === "ar" ? "الوحدات" : "Units"} {data.units} · {locale === "ar" ? "العمولة" : "Commission"} {data.agreement ? data.agreement.commissionBp / 100 : 0}%</p>}
       <ul className="space-y-2">{data?.lots.map((lot) => <li key={lot.code} className="rounded-xl border border-line bg-white p-3 text-sm">{lot.code} · {lotStateLabel(locale, lot.state)} · {lot.bidCount} {copy(locale, "مزايدة", "bids")} · {sar(lot.currentPrice)}</li>)}</ul>

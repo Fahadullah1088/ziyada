@@ -68,7 +68,7 @@ from .models import (
     new_id,
     utcnow,
 )
-from .seed import TOTP_SECRET, wipe
+from .seed import TOTP_SECRET, prune_refresh_tokens, wipe
 from .seed import seed as seed_db
 from .support import audit, hours, notify, now, post_ledger, refresh_account, security_balance, settings
 from .trade import (
@@ -428,9 +428,13 @@ def refresh(body: RefreshIn, session: Session = Depends(get_db)):
     kind, principal_id, refresh_token = rotate_refresh(session, body.refreshToken)
     if kind == "bidder":
         bidder = session.get(Bidder, principal_id)
+        if bidder is None:
+            problem("UNAUTHENTICATED", 401)
         access = issue_access("bidder", bidder.id, "buyer", ["R-BUY"] if bidder.type == "RETAIL" else ["R-FLT"])
         return {"accessToken": access, "refreshToken": refresh_token, "status": bidder.status}
     user = session.get(User, principal_id)
+    if user is None:
+        problem("UNAUTHENTICATED", 401)
     roles = [item.role for item in user.roles]
     aud = "consignor" if user.kind == "CONSIGNOR" else "ops"
     access = issue_access(kind, user.id, aud, roles, {"distributorId": user.distributor_id})
@@ -546,6 +550,8 @@ def me(principal: Principal = Depends(require_principal), session: Session = Dep
             "headroom": money(max(0, account.limit_halalas - account.exposure)),
         }
     user = session.get(User, principal.id)
+    if user is None:
+        problem("UNAUTHENTICATED", 401)
     return {
         "kind": user.kind.lower(),
         "id": user.id,
@@ -1676,6 +1682,7 @@ def demo_reset(principal: Principal = Depends(require_roles("R-DEMO", "R-ADM")),
         raise HTTPException(status_code=404, detail={"code": "NOT_FOUND"})
     wipe(session)
     seed_db(session)
+    prune_refresh_tokens(session)
     return {"ok": True, "scenario": "pitch-default"}
 
 
