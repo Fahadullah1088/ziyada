@@ -5,31 +5,58 @@ import { useEffect, useState } from "react";
 import { Mark } from "./Mark";
 import { href, useLocale } from "./Chrome";
 import { api, idem, loadSession, sar, saveSession, type Money } from "@/lib/api";
+import { lotStateLabel, statusLabel } from "@/lib/labels";
 
-const OPS = [
-  ["", "لوحة"],
-  ["inventory", "المخزون"],
-  ["builder", "إنشاء مزاد"],
-  ["approvals", "الاعتمادات"],
-  ["awards", "الترسية"],
-  ["orders", "الطلبات"],
-  ["bidders", "المزايدون"],
-  ["disputes", "النزاعات"],
-  ["audit", "السجل"],
-  ["settings", "الإعدادات"],
+const OPS: [string, string, string][] = [
+  ["", "لوحة", "Dashboard"],
+  ["inventory", "المخزون", "Inventory"],
+  ["builder", "إنشاء مزاد", "Builder"],
+  ["approvals", "الاعتمادات", "Approvals"],
+  ["awards", "الترسية", "Awards"],
+  ["orders", "الطلبات", "Orders"],
+  ["bidders", "المزايدون", "Bidders"],
+  ["disputes", "النزاعات", "Disputes"],
+  ["audit", "السجل", "Audit"],
+  ["settings", "الإعدادات", "Settings"],
 ];
+
+function copy(locale: string, ar: string, en: string) {
+  return locale === "ar" ? ar : en;
+}
 
 export function OpsDesk({ screen }: { screen: string }) {
   const locale = useLocale();
   return (
-    <StaffFrame title={locale === "ar" ? "التشغيل" : "Operations"} items={OPS.map(([path, label]) => [path ? `/ops/${path}` : "/ops", locale === "ar" ? label : path || "dashboard"])}>
+    <StaffFrame title={copy(locale, "التشغيل", "Operations")} items={OPS.map(([path, ar, en]) => [path ? `/ops/${path}` : "/ops", locale === "ar" ? ar : en])}>
       {screen === "inventory" ? <Inventory /> : screen === "builder" ? <Builder /> : screen === "approvals" ? <Approvals /> : screen === "awards" ? <Awards /> : screen === "orders" ? <Orders /> : screen === "bidders" ? <Bidders /> : screen === "disputes" ? <Disputes /> : screen === "audit" ? <Audit /> : screen === "settings" ? <Settings /> : <Dashboard />}
     </StaffFrame>
   );
 }
 
-function StaffFrame({ title, items, children }: { title: string; items: string[][]; children: React.ReactNode }) {
+function StaffFrame({ title, items, children, open }: { title: string; items: string[][]; children: React.ReactNode; open?: boolean }) {
   const locale = useLocale();
+  const [gate, setGate] = useState<"loading" | "ok" | "anon">(open ? "ok" : "loading");
+  useEffect(() => {
+    if (open) return;
+    if (!loadSession()) {
+      setGate("anon");
+      return;
+    }
+    api<{ kind?: string }>("/api/v1/me").then((me) => setGate(me.kind === "buyer" ? "anon" : "ok")).catch(() => setGate("anon"));
+  }, [open]);
+  if (gate === "loading") return <p className="p-6">…</p>;
+  if (gate === "anon") {
+    return (
+      <div className="mx-auto max-w-md p-8">
+        <h1 className="text-2xl font-semibold text-navy">{copy(locale, "يلزم دخول الموظفين", "Staff sign-in required")}</h1>
+        <p className="mt-2 text-sm text-mute">{copy(locale, "هذه الشاشة للموظفين. سجّل الدخول أو استخدم لوحة العرض.", "This screen is for staff. Sign in, or use the demo panel.")}</p>
+        <div className="mt-4 flex gap-3 text-sm">
+          <Link className="rounded-lg bg-navy px-4 py-2 text-white" href={href(locale, "/staff")}>{copy(locale, "دخول الموظفين", "Staff sign-in")}</Link>
+          <Link className="rounded-lg border border-line px-4 py-2" href={href(locale, "/demo")}>{copy(locale, "لوحة العرض", "Demo panel")}</Link>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="min-h-screen bg-paper md:grid md:grid-cols-[240px_1fr]">
       <aside className="bg-navy p-4 text-white">
@@ -48,31 +75,39 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   return <section className="rounded-xl border border-line bg-white p-4"><h2 className="mb-3 font-semibold text-navy">{title}</h2>{children}</section>;
 }
 
+function LoadError({ message }: { message: string }) {
+  return <p className="text-sm text-alert-text">{message}</p>;
+}
+
 function Dashboard() {
+  const locale = useLocale();
   const [data, setData] = useState<{ live: number; closingSoon: number; awards: number; review: number; stuck: string[]; lots: { id: string; code: string; state: string; reserveSet: boolean; currentPrice: Money | null; minimumBid: Money; proxyActive: number; reserve?: Money }[] } | null>(null);
-  useEffect(() => { api<typeof data>("/api/v1/admin/dashboard").then(setData); }, []);
+  const [error, setError] = useState("");
+  const load = () => api<typeof data>("/api/v1/admin/dashboard").then(setData).catch(() => setError(copy(locale, "تعذر تحميل لوحة التشغيل.", "The operations dashboard could not be loaded.")));
+  useEffect(() => { load(); }, []);
+  if (error) return <LoadError message={error} />;
   if (!data) return <p>…</p>;
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-4">
-        {[["Live", data.live], ["Closing", data.closingSoon], ["Awards", data.awards], ["Review", data.review]].map(([label, value]) => (
+        {[[copy(locale, "مباشر", "Live"), data.live], [copy(locale, "يغلق قريبًا", "Closing"), data.closingSoon], [copy(locale, "الترسيات", "Awards"), data.awards], [copy(locale, "مراجعة", "Review"), data.review]].map(([label, value]) => (
           <div key={String(label)} className="rounded-xl bg-white p-4"><div className="text-xs text-mute">{label}</div><div className="num text-3xl font-semibold text-navy">{value}</div></div>
         ))}
       </div>
-      {data.stuck.length > 0 && <p className="rounded-lg bg-alert-tint p-3 text-alert-text">Stuck: {data.stuck.join(", ")}</p>}
-      <Card title="Live lots">
+      {data.stuck.length > 0 && <p className="rounded-lg bg-alert-tint p-3 text-alert-text">{copy(locale, "متأخر", "Stuck")}: {data.stuck.join(", ")}</p>}
+      <Card title={copy(locale, "المزادات الجارية", "Live lots")}>
         <table className="w-full text-sm">
           <tbody>
             {data.lots.map((lot) => (
               <tr key={lot.code} className="border-t border-line">
                 <td className="py-2 font-medium">{lot.code}</td>
-                <td>{lot.state}</td>
+                <td>{lotStateLabel(locale, lot.state)}</td>
                 <td className="num">{sar(lot.currentPrice || lot.minimumBid)}</td>
-                <td>{lot.reserveSet ? "Reserve set" : "No reserve"}</td>
+                <td>{lot.reserveSet ? copy(locale, "السعر الأدنى مضبوط", "Reserve set") : copy(locale, "بدون سعر أدنى", "No reserve")}</td>
                 <td>{lot.reserve ? sar(lot.reserve) : ""}</td>
-                <td>proxy {lot.proxyActive}</td>
+                <td>{copy(locale, "تلقائي", "proxy")} {lot.proxyActive}</td>
                 <td>{lot.state === "PENDING_REVIEW" && (
-                  <button type="button" className="rounded-lg bg-navy px-2 py-1 text-xs text-white" onClick={async () => { await api(`/api/v1/admin/lots/${lot.id}/review`, { method: "POST", json: { decision: "ACCEPT_TOP_BID", reason: "Accept the top bid" } }); }}>Accept top</button>
+                  <button type="button" className="rounded-lg bg-navy px-2 py-1 text-xs text-white" onClick={async () => { await api(`/api/v1/admin/lots/${lot.id}/review`, { method: "POST", json: { decision: "ACCEPT_TOP_BID", reason: "Accept the top bid" } }); load(); }}>{copy(locale, "قبول أعلى عرض", "Accept top")}</button>
                 )}</td>
               </tr>
             ))}
@@ -84,111 +119,142 @@ function Dashboard() {
 }
 
 function Inventory() {
+  const locale = useLocale();
   const [items, setItems] = useState<{ id: string; vin: string; brand: string; model: string; modelYear: number; daysInStock: number; status: string; lane: string }[]>([]);
-  useEffect(() => { api<{ items: typeof items }>("/api/v1/admin/vehicles").then((data) => setItems(data.items)); }, []);
-  return <Card title="Inventory"><table className="w-full text-sm"><tbody>{items.slice(0, 40).map((row) => <tr key={row.id} className="border-t border-line"><td className="py-1">{row.brand} {row.model} {row.modelYear}</td><td>{row.lane}</td><td>{row.daysInStock}d</td><td>{row.status}</td><td className="num text-xs">{row.vin}</td></tr>)}</tbody></table></Card>;
+  const [error, setError] = useState("");
+  useEffect(() => { api<{ items: typeof items }>("/api/v1/admin/vehicles").then((data) => setItems(data.items)).catch(() => setError(copy(locale, "هذا الدور لا يرى المخزون.", "This role cannot open inventory."))); }, [locale]);
+  if (error) return <LoadError message={error} />;
+  return <Card title={copy(locale, "المخزون", "Inventory")}><table className="w-full text-sm"><tbody>{items.slice(0, 40).map((row) => <tr key={row.id} className="border-t border-line"><td className="py-1">{row.brand} {row.model} {row.modelYear}</td><td>{row.lane === "A" ? copy(locale, "مخزون الوكيل", "Distributor") : copy(locale, "مخزون الشركاء", "Partner")}</td><td>{row.daysInStock}{copy(locale, " يوم", "d")}</td><td>{statusLabel(locale, row.status)}</td><td className="num text-xs">{row.vin}</td></tr>)}</tbody></table></Card>;
 }
 
 function Builder() {
+  const locale = useLocale();
   const [vehicles, setVehicles] = useState<{ id: string; brand: string; model: string; status: string }[]>([]);
   const [vehicleId, setVehicleId] = useState("");
   const [minimum, setMinimum] = useState("90000");
   const [reserve, setReserve] = useState("100000");
   const [lotId, setLotId] = useState("");
   const [checks, setChecks] = useState<string>("");
-  useEffect(() => { api<{ items: typeof vehicles }>("/api/v1/admin/vehicles").then((data) => setVehicles(data.items.filter((row) => row.status === "AVAILABLE" || row.status === "HELD"))); }, []);
+  const [error, setError] = useState("");
+  useEffect(() => { api<{ items: typeof vehicles }>("/api/v1/admin/vehicles").then((data) => setVehicles(data.items.filter((row) => row.status === "AVAILABLE" || row.status === "HELD"))).catch(() => setError(copy(locale, "إنشاء المزاد يحتاج دور المشغّل أو التسعير.", "Lot building needs the operator or pricing role."))); }, [locale]);
+  async function run(action: () => Promise<unknown>) {
+    setError("");
+    try {
+      const result = await action();
+      if (typeof result === "string") setChecks(result);
+      else if (result) setChecks(JSON.stringify(result));
+    } catch {
+      setError(copy(locale, "تعذر تنفيذ الخطوة. التسعير لدور التسعير فقط، والنشر لدور المشغّل.", "That step failed. Pricing is limited to the pricing role, and publishing to the operator."));
+    }
+  }
   return (
-    <Card title="Lot builder and pricing">
-      <p className="mb-3 text-sm text-mute">The operator creates the lot. Only the pricing role can set the minimum and the reserve, and the operator&apos;s screen never receives the reserve value.</p>
+    <Card title={copy(locale, "إنشاء المزاد والتسعير", "Lot builder and pricing")}>
+      <p className="mb-3 text-sm text-mute">{copy(locale, "المشغّل ينشئ المسودة. دور التسعير وحده يضع الحد الأدنى والسعر الاحتياطي، وشاشة المشغّل لا تستلم قيمة السعر الاحتياطي.", "The operator creates the lot. Only the pricing role can set the minimum and the reserve, and the operator's screen never receives the reserve value.")}</p>
       <select className="h-11 w-full rounded-lg border border-line px-2" value={vehicleId} onChange={(event) => setVehicleId(event.target.value)}>
-        <option value="">Vehicle</option>
+        <option value="">{copy(locale, "السيارة", "Vehicle")}</option>
         {vehicles.map((row) => <option key={row.id} value={row.id}>{row.brand} {row.model}</option>)}
       </select>
-      <button type="button" className="mt-3 h-11 rounded-lg bg-navy px-4 text-white" onClick={async () => {
+      <button type="button" className="mt-3 h-11 rounded-lg bg-navy px-4 text-white" onClick={() => run(async () => {
+        if (!vehicleId) throw new Error("vehicle");
         const start = new Date(Date.now() + 2 * 3600 * 1000).toISOString();
         const end = new Date(Date.now() + 8 * 3600 * 1000).toISOString();
         const lot = await api<{ id: string; code: string }>("/api/v1/admin/lots", { method: "POST", headers: { "Idempotency-Key": idem() }, json: { vehicleId, format: "TIMED_ASCENDING", audience: "BOTH", startAt: start, endAt: end } });
         setLotId(lot.id);
-        setChecks(lot.code);
-      }}>Create draft</button>
+        return lot.code;
+      })}>{copy(locale, "إنشاء مسودة", "Create draft")}</button>
       {lotId && (
         <div className="mt-4 space-y-2">
+          <label className="block text-xs text-mute">{copy(locale, "الحد الأدنى بالريال", "Minimum bid, SAR")}</label>
           <input className="num h-11 rounded-lg border border-line px-3" value={minimum} onChange={(e) => setMinimum(e.target.value)} />
+          <label className="ms-2 text-xs text-mute">{copy(locale, "السعر الاحتياطي بالريال", "Reserve, SAR")}</label>
           <input className="num ms-2 h-11 rounded-lg border border-line px-3" value={reserve} onChange={(e) => setReserve(e.target.value)} />
-          <button type="button" className="ms-2 h-11 rounded-lg bg-signal px-4 font-semibold text-navy" onClick={async () => {
-            const priced = await api("/api/v1/admin/lots/" + lotId + "/pricing", { method: "PUT", json: { minimumBidHalalas: String(Number(minimum) * 100), reserveHalalas: String(Number(reserve) * 100) } });
-            setChecks(JSON.stringify(priced));
-          }}>Set price (pricing role)</button>
-          <button type="button" className="ms-2 h-11 rounded-lg border border-line px-4" onClick={async () => {
-            const gate = await api("/api/v1/admin/lots/" + lotId + "/publication-check");
-            setChecks(JSON.stringify(gate));
-          }}>Check gate</button>
-          <button type="button" className="ms-2 h-11 rounded-lg bg-navy px-4 text-white" onClick={async () => {
-            const result = await api("/api/v1/admin/lots/" + lotId + "/publish", { method: "POST", headers: { "Idempotency-Key": idem() } });
-            setChecks(JSON.stringify(result));
-          }}>Request publish</button>
+          <button type="button" className="ms-2 h-11 rounded-lg bg-signal px-4 font-semibold text-navy" onClick={() => run(() => api("/api/v1/admin/lots/" + lotId + "/pricing", { method: "PUT", json: { minimumBidHalalas: String(Number(minimum) * 100), reserveHalalas: String(Number(reserve) * 100) } }))}>{copy(locale, "حفظ السعر (دور التسعير)", "Set price (pricing role)")}</button>
+          <button type="button" className="ms-2 h-11 rounded-lg border border-line px-4" onClick={() => run(() => api("/api/v1/admin/lots/" + lotId + "/publication-check"))}>{copy(locale, "فحص النشر", "Check gate")}</button>
+          <button type="button" className="ms-2 h-11 rounded-lg bg-navy px-4 text-white" onClick={() => run(() => api("/api/v1/admin/lots/" + lotId + "/publish", { method: "POST", headers: { "Idempotency-Key": idem() } }))}>{copy(locale, "طلب النشر", "Request publish")}</button>
           <pre className="overflow-auto rounded-lg bg-paper p-3 text-xs">{checks}</pre>
         </div>
       )}
+      {error && <p className="mt-3 text-sm text-alert-text">{error}</p>}
     </Card>
   );
 }
 
 function Approvals() {
+  const locale = useLocale();
   const [items, setItems] = useState<{ id: string; type: string; status: string; reason: string }[]>([]);
-  const load = () => api<{ items: typeof items }>("/api/v1/admin/approvals").then((data) => setItems(data.items));
+  const [error, setError] = useState("");
+  const load = () => api<{ items: typeof items }>("/api/v1/admin/approvals").then((data) => setItems(data.items)).catch(() => setError(copy(locale, "الاعتمادات لدور المعتمد أو المشغّل.", "Approvals are for the approver or operator role.")));
   useEffect(() => { load(); }, []);
-  return <Card title="Four-eyes">{items.map((row) => <div key={row.id} className="flex items-center justify-between border-t border-line py-2 text-sm"><span>{row.type} · {row.status}</span>{row.status === "PENDING" && <button type="button" className="rounded-lg bg-navy px-3 py-1 text-white" onClick={async () => { await api(`/api/v1/admin/approvals/${row.id}/decide`, { method: "POST", json: { decision: "APPROVE", reason: "Approved in the demo" } }); load(); }}>Approve</button>}</div>)}</Card>;
+  if (error) return <LoadError message={error} />;
+  return <Card title={copy(locale, "الاعتماد الرباعي", "Four-eyes")}>{items.length === 0 && <p className="text-sm text-mute">{copy(locale, "لا طلبات اعتماد.", "No approval requests.")}</p>}{items.map((row) => <div key={row.id} className="flex items-center justify-between border-t border-line py-2 text-sm"><span>{row.type} · {statusLabel(locale, row.status)}</span>{row.status === "PENDING" && <button type="button" className="rounded-lg bg-navy px-3 py-1 text-white" onClick={async () => { await api(`/api/v1/admin/approvals/${row.id}/decide`, { method: "POST", json: { decision: "APPROVE", reason: "Approved in the demo" } }); load(); }}>{copy(locale, "اعتماد", "Approve")}</button>}</div>)}</Card>;
 }
 
 function Awards() {
+  const locale = useLocale();
   const [items, setItems] = useState<{ id: string; lotCode: string; state: string; rank: number; price: Money; deadlineAt: string }[]>([]);
-  const load = () => api<{ items: typeof items }>("/api/v1/admin/awards").then((data) => setItems(data.items));
+  const [error, setError] = useState("");
+  const load = () => api<{ items: typeof items }>("/api/v1/admin/awards").then((data) => setItems(data.items)).catch(() => setError(copy(locale, "تعذر تحميل الترسيات.", "Awards could not be loaded.")));
   useEffect(() => { load(); }, []);
-  return <Card title="Awards and cascade"><table className="w-full text-sm"><tbody>{items.map((row) => <tr key={row.id} className="border-t border-line"><td>{row.lotCode}</td><td>#{row.rank}</td><td>{row.state}</td><td className="num">{sar(row.price)}</td>{row.state === "OFFERED" && <td><button type="button" className="text-xs underline" onClick={async () => { await ensureDemo(); await api(`/api/v1/demo/awards/${row.id}/force-lapse`, { method: "POST" }); load(); }}>Force lapse</button></td>}</tr>)}</tbody></table></Card>;
+  if (error) return <LoadError message={error} />;
+  return <Card title={copy(locale, "الترسية والانتقال", "Awards and cascade")}><table className="w-full text-sm"><tbody>{items.map((row) => <tr key={row.id} className="border-t border-line"><td>{row.lotCode}</td><td>#{row.rank}</td><td>{statusLabel(locale, row.state)}</td><td className="num">{sar(row.price)}</td><td>{row.state === "OFFERED" && <button type="button" className="text-xs underline" onClick={async () => { await ensureDemo(); await api(`/api/v1/demo/awards/${row.id}/force-lapse`, { method: "POST" }); load(); }}>{copy(locale, "إنهاء المهلة", "Force lapse")}</button>}</td></tr>)}</tbody></table></Card>;
 }
 
 function Orders() {
+  const locale = useLocale();
   const [items, setItems] = useState<{ id: string; code: string; lotCode: string; status: string; gates: { gate: string; status: string }[] }[]>([]);
-  const load = () => api<{ items: typeof items }>("/api/v1/admin/orders").then((data) => setItems(data.items.slice(0, 12)));
+  const [error, setError] = useState("");
+  const load = () => api<{ items: typeof items }>("/api/v1/admin/orders").then((data) => setItems(data.items.slice(0, 12))).catch(() => setError(copy(locale, "الطلبات لدور التنفيذ أو المالية أو المشغّل.", "Orders are for fulfilment, finance, or the operator.")));
   useEffect(() => { load(); }, []);
-  return <Card title="Fulfilment gates">{items.map((order) => <div key={order.id} className="border-t border-line py-3"><div className="font-medium">{order.code} · {order.lotCode} · {order.status}</div><div className="mt-2 flex flex-wrap gap-2">{order.gates.map((gate) => <button key={gate.gate} type="button" className="rounded-full border border-line px-2 py-1 text-xs" onClick={async () => { await api(`/api/v1/admin/orders/${order.id}/gates/${gate.gate}`, { method: "POST", json: { status: "DONE", note: "Demo gate" } }); load(); }}>{gate.gate}: {gate.status}</button>)}</div></div>)}</Card>;
+  if (error) return <LoadError message={error} />;
+  return <Card title={copy(locale, "بوابات التنفيذ", "Fulfilment gates")}>{items.length === 0 && <p className="text-sm text-mute">{copy(locale, "لا طلبات بعد.", "No orders yet.")}</p>}{items.map((order) => <div key={order.id} className="border-t border-line py-3"><div className="font-medium">{order.code} · {order.lotCode} · {statusLabel(locale, order.status)}</div><div className="mt-2 flex flex-wrap gap-2">{order.gates.map((gate) => <button key={gate.gate} type="button" className="rounded-full border border-line px-2 py-1 text-xs" onClick={async () => { await api(`/api/v1/admin/orders/${order.id}/gates/${gate.gate}`, { method: "POST", json: { status: "DONE", note: "Demo gate" } }); load(); }}>{statusLabel(locale, gate.gate)}: {statusLabel(locale, gate.status)}</button>)}</div></div>)}</Card>;
 }
 
 function Bidders() {
+  const locale = useLocale();
   const [items, setItems] = useState<{ id: string; name: string; status: string; strikes: number; limit: Money }[]>([]);
   const [note, setNote] = useState("");
-  const load = () => api<{ items: typeof items }>("/api/v1/admin/bidders").then((data) => setItems(data.items));
+  const load = () => api<{ items: typeof items }>("/api/v1/admin/bidders").then((data) => setItems(data.items)).catch(() => setNote(copy(locale, "تعذر تحميل المزايدين.", "Bidders could not be loaded.")));
   useEffect(() => { load(); }, []);
-  return <Card title="Bidders">{note && <p className="mb-2 text-sm text-alert-text">{note}</p>}<table className="w-full text-sm"><tbody>{items.map((row) => <tr key={row.id} className="border-t border-line"><td>{row.name}</td><td>{row.status}</td><td>strikes {row.strikes}</td><td className="num">{sar(row.limit)}</td><td><button type="button" className="text-xs underline" onClick={async () => { try { await api(`/api/v1/admin/bidders/${row.id}/suspend`, { method: "POST", json: { decision: row.status === "SUSPENDED" ? "UNSUSPEND" : "SUSPEND", reason: "Demo action" } }); setNote(""); load(); } catch { setNote("Only an admin or approver can suspend a bidder."); } }}>{row.status === "SUSPENDED" ? "Unsuspend" : "Suspend"}</button></td></tr>)}</tbody></table></Card>;
+  return <Card title={copy(locale, "المزايدون", "Bidders")}>{note && <p className="mb-2 text-sm text-alert-text">{note}</p>}<table className="w-full text-sm"><tbody>{items.map((row) => <tr key={row.id} className="border-t border-line"><td>{row.name}</td><td>{statusLabel(locale, row.status)}</td><td>{copy(locale, "مخالفات", "strikes")} {row.strikes}</td><td className="num">{sar(row.limit)}</td><td><button type="button" className="text-xs underline" onClick={async () => { try { await api(`/api/v1/admin/bidders/${row.id}/suspend`, { method: "POST", json: { decision: row.status === "SUSPENDED" ? "UNSUSPEND" : "SUSPEND", reason: "Demo action" } }); setNote(""); load(); } catch { setNote(copy(locale, "الإيقاف لدور المدير أو المعتمد فقط.", "Only an admin or approver can suspend a bidder.")); } }}>{row.status === "SUSPENDED" ? copy(locale, "إلغاء الإيقاف", "Unsuspend") : copy(locale, "إيقاف", "Suspend")}</button></td></tr>)}</tbody></table></Card>;
 }
 
 function Disputes() {
+  const locale = useLocale();
   const [items, setItems] = useState<{ id: string; code: string; status: string; description: string }[]>([]);
-  const load = () => api<{ items: typeof items }>("/api/v1/admin/disputes").then((data) => setItems(data.items));
+  const [error, setError] = useState("");
+  const load = () => api<{ items: typeof items }>("/api/v1/admin/disputes").then((data) => setItems(data.items)).catch(() => setError(copy(locale, "النزاعات لدور الامتثال أو المعتمد.", "Disputes are for compliance or the approver.")));
   useEffect(() => { load(); }, []);
-  return <Card title="Disputes">{items.map((row) => <div key={row.id} className="flex justify-between border-t border-line py-2 text-sm"><span>{row.code} · {row.description}</span>{row.status !== "RESOLVED" && <button type="button" onClick={async () => { await api(`/api/v1/admin/disputes/${row.id}/decision`, { method: "POST", json: { decision: "RESOLVED", reason: "Reviewed" } }); load(); }}>Resolve</button>}</div>)}{items.length === 0 && <p className="text-sm text-mute">No open disputes.</p>}</Card>;
+  if (error) return <LoadError message={error} />;
+  return <Card title={copy(locale, "النزاعات", "Disputes")}>{items.map((row) => <div key={row.id} className="flex justify-between border-t border-line py-2 text-sm"><span>{row.code} · {row.description} · {statusLabel(locale, row.status)}</span>{row.status !== "RESOLVED" && <button type="button" onClick={async () => { await api(`/api/v1/admin/disputes/${row.id}/decision`, { method: "POST", json: { decision: "RESOLVED", reason: "Reviewed" } }); load(); }}>{copy(locale, "إغلاق", "Resolve")}</button>}</div>)}{items.length === 0 && <p className="text-sm text-mute">{copy(locale, "لا نزاعات مفتوحة.", "No open disputes.")}</p>}</Card>;
 }
 
 function Audit() {
+  const locale = useLocale();
   const [items, setItems] = useState<{ id: string; action: string; hash: string; at: string }[]>([]);
-  useEffect(() => { api<{ items: typeof items }>("/api/v1/admin/audit-events").then((data) => setItems(data.items)); }, []);
-  return <Card title="Audit chain">{items.map((row) => <div key={row.id} className="border-t border-line py-2 text-xs"><div>{row.action}</div><div className="num text-mute">{row.hash.slice(0, 16)}</div></div>)}</Card>;
+  const [error, setError] = useState("");
+  useEffect(() => { api<{ items: typeof items }>("/api/v1/admin/audit-events").then((data) => setItems(data.items)).catch(() => setError(copy(locale, "تعذر تحميل السجل.", "The audit chain could not be loaded."))); }, [locale]);
+  if (error) return <LoadError message={error} />;
+  return <Card title={copy(locale, "سلسلة التدقيق", "Audit chain")}>{items.map((row) => <div key={row.id} className="border-t border-line py-2 text-xs"><div>{row.action}</div><div className="num text-mute">{row.hash.slice(0, 16)}</div></div>)}</Card>;
 }
 
 function Settings() {
+  const locale = useLocale();
   const [data, setData] = useState<Record<string, unknown> | null>(null);
-  useEffect(() => { api<Record<string, unknown>>("/api/v1/admin/settings").then(setData); }, []);
-  return <Card title="Effective settings"><pre className="overflow-auto text-xs">{JSON.stringify(data, null, 2)}</pre></Card>;
+  const [error, setError] = useState("");
+  useEffect(() => { api<Record<string, unknown>>("/api/v1/admin/settings").then(setData).catch(() => setError(copy(locale, "الإعدادات لدور المدير.", "Settings are for the admin role."))); }, [locale]);
+  if (error) return <LoadError message={error} />;
+  return <Card title={copy(locale, "الإعدادات السارية", "Effective settings")}><pre className="overflow-auto text-xs">{JSON.stringify(data, null, 2)}</pre></Card>;
 }
 
 export function ManageDesk() {
   const locale = useLocale();
   const [data, setData] = useState<{ realisedVsList: number; upliftVsBaseline: number; floorplanSaved: Money; sellThroughFinal: number; medianDays: number; biddersPerLot: number; forfeitureRate: number; sold: number; brands: { brand: string; list: Money; baseline: Money; realised: Money }[] } | null>(null);
-  useEffect(() => { api<typeof data>("/api/v1/admin/reports/kpis").then(setData); }, []);
+  const [error, setError] = useState("");
+  useEffect(() => { api<typeof data>("/api/v1/admin/reports/kpis").then(setData).catch(() => setError(copy(locale, "نتائج الإدارة لدور الإدارة.", "Management results need the management role."))); }, [locale]);
   return (
-    <StaffFrame title={locale === "ar" ? "الإدارة" : "Management"} items={[["/manage", locale === "ar" ? "النتائج" : "Results"], ["/demo", "Demo"]]}>
-      <div className="mb-3 inline-flex rounded-full bg-demo/10 px-3 py-1 text-xs font-medium text-demo">Demo data</div>
+    <StaffFrame title={copy(locale, "الإدارة", "Management")} items={[["/manage", copy(locale, "النتائج", "Results")], ["/demo", copy(locale, "العرض", "Demo")]]}>
+      <div className="mb-3 inline-flex rounded-full bg-demo/10 px-3 py-1 text-xs font-medium text-demo">{copy(locale, "بيانات عرض", "Demo data")}</div>
+      {error && <LoadError message={error} />}
       {data && (
         <>
           <h1 className="text-4xl font-semibold text-navy">{(data.upliftVsBaseline * 100).toFixed(1)}%</h1>
@@ -210,9 +276,9 @@ export function ManageDesk() {
               return (
                 <div key={brand.brand} className="rounded-xl border border-line bg-white p-4">
                   <div className="mb-2 font-medium">{brand.brand}</div>
-                  <Bar label="List" width="100%" tone="bg-navy" />
-                  <Bar label="Baseline" width={width(base)} tone="bg-amber" />
-                  <Bar label="Realised" width={width(realised)} tone="bg-signal" />
+                  <Bar label={copy(locale, "المعلن", "List")} width="100%" tone="bg-navy" />
+                  <Bar label={copy(locale, "الأساس", "Baseline")} width={width(base)} tone="bg-amber" />
+                  <Bar label={copy(locale, "المحقق", "Realised")} width={width(realised)} tone="bg-signal" />
                 </div>
               );
             })}
@@ -235,24 +301,32 @@ export function ConsignorDesk() {
   const [data, setData] = useState<{ units: number; lots: { code: string; state: string; bidCount: number; currentPrice: Money | null }[]; agreement: { commissionBp: number } | null } | null>(null);
   const [vin, setVin] = useState("ZDNEWUNIT00000001");
   const [note, setNote] = useState("");
-  const load = () => api<typeof data>("/api/v1/consignor/dashboard").then(setData);
+  const load = () => api<typeof data>("/api/v1/consignor/dashboard").then(setData).catch(() => setNote(copy(locale, "هذه الشاشة لحساب المُودِع.", "This screen is for the consignor account.")));
   useEffect(() => { load(); }, []);
   return (
     <StaffFrame title={locale === "ar" ? "المُودِع" : "Consignor"} items={[["/consignor", locale === "ar" ? "وحداتي" : "My units"]]}>
       <p className="mb-4 text-sm text-mute">{locale === "ar" ? "ترى المزايدات، ولا ترى هوية المزايد." : "You see bids. You never see who is bidding."}</p>
       {data && <p className="mb-3 text-sm">{locale === "ar" ? "الوحدات" : "Units"} {data.units} · {locale === "ar" ? "العمولة" : "Commission"} {data.agreement ? data.agreement.commissionBp / 100 : 0}%</p>}
-      <ul className="space-y-2">{data?.lots.map((lot) => <li key={lot.code} className="rounded-xl border border-line bg-white p-3 text-sm">{lot.code} · {lot.state} · {lot.bidCount} bids · {sar(lot.currentPrice)}</li>)}</ul>
+      <ul className="space-y-2">{data?.lots.map((lot) => <li key={lot.code} className="rounded-xl border border-line bg-white p-3 text-sm">{lot.code} · {lotStateLabel(locale, lot.state)} · {lot.bidCount} {copy(locale, "مزايدة", "bids")} · {sar(lot.currentPrice)}</li>)}</ul>
       <div className="mt-4 rounded-xl border border-line bg-white p-4">
         <h2 className="font-semibold">{locale === "ar" ? "إرسال سيارة" : "Submit a car"}</h2>
         <input className="num mt-2 h-11 w-full rounded-lg border border-line px-3" value={vin} onChange={(e) => setVin(e.target.value)} />
         <button type="button" className="mt-2 h-11 rounded-lg bg-navy px-4 text-white" onClick={async () => {
-          const result = await api<{ status: string; rejectionCodes?: string[] }>("/api/v1/consignor/submissions", { method: "POST", json: { vin, brandEn: "Geely", modelEn: "Cityray", modelYear: 2026, listPriceHalalas: "9000000", floorHalalas: "7500000", odometerKm: 12 } });
-          setNote(result.rejectionCodes?.length ? `${result.status}: ${result.rejectionCodes.join(", ")}` : result.status);
-          load();
+          try {
+            const result = await api<{ status: string; rejectionCodes?: string[] }>("/api/v1/consignor/submissions", { method: "POST", json: { vin, brandEn: "Geely", modelEn: "Cityray", modelYear: 2026, listPriceHalalas: "9000000", floorHalalas: "7500000", odometerKm: 12 } });
+            setNote(result.rejectionCodes?.length ? `${statusLabel(locale, result.status)}: ${result.rejectionCodes.join(", ")}` : statusLabel(locale, result.status));
+            load();
+          } catch {
+            setNote(copy(locale, "تعذر إرسال السيارة.", "The car could not be submitted."));
+          }
         }}>{locale === "ar" ? "إرسال" : "Submit"}</button>
         <button type="button" className="ms-2 mt-2 h-11 rounded-lg border border-line px-4" onClick={async () => {
-          const result = await api<{ net: Money; status: string }>("/api/v1/consignor/settlements", { method: "POST" });
-          setNote(`${result.status} · ${sar(result.net)}`);
+          try {
+            const result = await api<{ net: Money; status: string }>("/api/v1/consignor/settlements", { method: "POST" });
+            setNote(`${statusLabel(locale, result.status)} · ${sar(result.net)}`);
+          } catch {
+            setNote(copy(locale, "تعذر إعداد مسودة التسوية.", "The settlement draft could not be created."));
+          }
         }}>{locale === "ar" ? "مسودة تسوية" : "Draft settlement"}</button>
         {note && <p className="mt-2 text-sm">{note}</p>}
       </div>
@@ -271,30 +345,40 @@ export function DemoDesk() {
     saveSession(session);
     window.location.href = href(locale, path);
   }
+  async function control(action: () => Promise<unknown>) {
+    setNote("");
+    try {
+      await ensureDemo();
+      setNote(JSON.stringify(await action()));
+    } catch {
+      setNote(copy(locale, "تعذر تنفيذ أمر العرض.", "The demo control failed."));
+    }
+  }
   return (
-    <StaffFrame title="Demo" items={[["/demo", "Control"]]}>
-      <div className="mb-4 rounded-xl bg-demo px-4 py-3 text-sm text-white">DEMO MODE · {locale === "ar" ? "أدوات المقدّم ليست جزءًا من المنتج" : "Presenter tools are not part of the product"}</div>
+    <StaffFrame open title={copy(locale, "العرض", "Demo")} items={[["/demo", copy(locale, "التحكم", "Control")]]}>
+      <div className="mb-4 rounded-xl bg-demo px-4 py-3 text-sm text-white">{copy(locale, "وضع العرض · أدوات المقدّم ليست جزءًا من المنتج", "DEMO MODE · Presenter tools are not part of the product")}</div>
       <div className="grid gap-3 md:grid-cols-2">
         <Card title={locale === "ar" ? "تبديل الشخصية" : "Switch persona"}>
           <div className="flex flex-wrap gap-2">
-            <button className="rounded-full bg-navy px-3 py-2 text-sm text-white" type="button" onClick={() => persona("sara", "/")}>Sara</button>
-            <button className="rounded-full bg-navy px-3 py-2 text-sm text-white" type="button" onClick={() => persona("omar", "/")}>Omar</button>
-            <button className="rounded-full border border-line px-3 py-2 text-sm" type="button" onClick={() => persona("operator", "/ops")}>Operator</button>
-            <button className="rounded-full border border-line px-3 py-2 text-sm" type="button" onClick={() => persona("pricing", "/ops")}>Pricing</button>
-            <button className="rounded-full border border-line px-3 py-2 text-sm" type="button" onClick={() => persona("approver", "/ops/approvals")}>Approver</button>
-            <button className="rounded-full border border-line px-3 py-2 text-sm" type="button" onClick={() => persona("fulfilment", "/ops/orders")}>Fulfilment</button>
-            <button className="rounded-full border border-line px-3 py-2 text-sm" type="button" onClick={() => persona("consignor", "/consignor")}>Consignor</button>
-            <button className="rounded-full border border-line px-3 py-2 text-sm" type="button" onClick={() => persona("management", "/manage")}>Management</button>
+            <button className="rounded-full bg-navy px-3 py-2 text-sm text-white" type="button" onClick={() => persona("sara", "/")}>{copy(locale, "سارة", "Sara")}</button>
+            <button className="rounded-full bg-navy px-3 py-2 text-sm text-white" type="button" onClick={() => persona("omar", "/")}>{copy(locale, "عمر", "Omar")}</button>
+            <button className="rounded-full bg-navy px-3 py-2 text-sm text-white" type="button" onClick={() => persona("fleet", "/lots/ZY-SEAL-01")}>{copy(locale, "الأسطول", "Fleet")}</button>
+            <button className="rounded-full border border-line px-3 py-2 text-sm" type="button" onClick={() => persona("operator", "/ops")}>{copy(locale, "المشغّل", "Operator")}</button>
+            <button className="rounded-full border border-line px-3 py-2 text-sm" type="button" onClick={() => persona("pricing", "/ops")}>{copy(locale, "التسعير", "Pricing")}</button>
+            <button className="rounded-full border border-line px-3 py-2 text-sm" type="button" onClick={() => persona("approver", "/ops/approvals")}>{copy(locale, "المعتمد", "Approver")}</button>
+            <button className="rounded-full border border-line px-3 py-2 text-sm" type="button" onClick={() => persona("fulfilment", "/ops/orders")}>{copy(locale, "التنفيذ", "Fulfilment")}</button>
+            <button className="rounded-full border border-line px-3 py-2 text-sm" type="button" onClick={() => persona("consignor", "/consignor")}>{copy(locale, "المُودِع", "Consignor")}</button>
+            <button className="rounded-full border border-line px-3 py-2 text-sm" type="button" onClick={() => persona("management", "/manage")}>{copy(locale, "الإدارة", "Management")}</button>
           </div>
         </Card>
         <Card title={locale === "ar" ? "سيناريو العرض" : "Pitch controls"}>
           <select className="h-11 w-full rounded-lg border border-line" value={lotId} onChange={(e) => setLotId(e.target.value)}>{lots.map((lot) => <option key={lot.id} value={lot.id}>{lot.code}</option>)}</select>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={async () => { await ensureDemo(); const result = await api("/api/v1/demo/reset", { method: "POST" }); setNote(JSON.stringify(result)); }}>Reset</button>
-            <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={async () => { await ensureDemo(); setNote(JSON.stringify(await api(`/api/v1/demo/lots/${lotId}/bots`, { method: "POST", json: { count: 4, strategy: "AGGRESSIVE" } }))); }}>4 aggressive bots</button>
-            <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={async () => { await ensureDemo(); setNote(JSON.stringify(await api(`/api/v1/demo/lots/${lotId}/bots`, { method: "POST", json: { count: 1, strategy: "SNIPER" } }))); }}>Sniper</button>
-            <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={async () => { await ensureDemo(); setNote(JSON.stringify(await api(`/api/v1/demo/lots/${lotId}/jump`, { method: "POST", json: { minutesRemaining: 2 } }))); }}>Jump to 2 min</button>
-            <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={async () => { await ensureDemo(); setNote(JSON.stringify(await api("/api/v1/demo/clock", { method: "PUT", json: { factor: 60 } }))); }}>Clock ×60</button>
+            <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={() => control(() => api("/api/v1/demo/reset", { method: "POST" }))}>{copy(locale, "إعادة الضبط", "Reset")}</button>
+            <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={() => control(() => api(`/api/v1/demo/lots/${lotId}/bots`, { method: "POST", json: { count: 4, strategy: "AGGRESSIVE" } }))}>{copy(locale, "٤ روبوتات نشطة", "4 aggressive bots")}</button>
+            <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={() => control(() => api(`/api/v1/demo/lots/${lotId}/bots`, { method: "POST", json: { count: 1, strategy: "SNIPER" } }))}>{copy(locale, "قناص", "Sniper")}</button>
+            <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={() => control(() => api(`/api/v1/demo/lots/${lotId}/jump`, { method: "POST", json: { minutesRemaining: 2 } }))}>{copy(locale, "القفز إلى دقيقتين", "Jump to 2 min")}</button>
+            <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={() => control(() => api("/api/v1/demo/clock", { method: "PUT", json: { factor: 60 } }))}>{copy(locale, "الساعة ×٦٠", "Clock ×60")}</button>
           </div>
           {note && <pre className="mt-3 overflow-auto text-xs">{note}</pre>}
         </Card>

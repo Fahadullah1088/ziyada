@@ -9,8 +9,12 @@ export default function FinancePage() {
   const [amount, setAmount] = useState("150000");
   const [result, setResult] = useState("");
   async function ask() {
-    const row = await api<{ status: string; amount: Money }>("/api/v1/finance/preapprovals", { method: "POST", json: { amountHalalas: String(Number(amount) * 100) } });
-    setResult(`${row.status} · ${sar(row.amount)} SAR`);
+    try {
+      const row = await api<{ status: string; amount: Money }>("/api/v1/finance/preapprovals", { method: "POST", json: { amountHalalas: String(Number(amount) * 100) } });
+      setResult(`${row.status === "APPROVED" ? (locale === "ar" ? "موافق عليه" : "Approved") : row.status} · ${sar(row.amount)} SAR`);
+    } catch {
+      setResult(locale === "ar" ? "سجّل الدخول بحساب موثّق لطلب الموافقة." : "Sign in with a verified account to request approval.");
+    }
   }
   return (
     <BuyerChrome>

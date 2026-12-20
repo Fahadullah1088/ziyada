@@ -4,14 +4,16 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BuyerChrome, href, useLocale } from "@/components/Chrome";
 import { Countdown, LotGrid, reserveChip, type LotCard } from "@/components/Lots";
-import { api, sar } from "@/lib/api";
+import { api, loadSession, sar } from "@/lib/api";
 import { carArt } from "@/lib/cars";
 import { t } from "@/lib/i18n";
 
 export default function HomePage() {
   const locale = useLocale();
   const [lots, setLots] = useState<LotCard[]>([]);
+  const [signedIn, setSignedIn] = useState(false);
   useEffect(() => {
+    setSignedIn(Boolean(loadSession()));
     api<{ items: LotCard[] }>("/api/v1/catalogue/lots").then((data) => setLots(data.items.filter((lot) => lot.state === "OPEN" || lot.state === "CLOSING" || lot.state === "SCHEDULED"))).catch(() => setLots([]));
   }, []);
   const live = lots.filter((lot) => lot.state === "OPEN" || lot.state === "CLOSING");
@@ -27,7 +29,7 @@ export default function HomePage() {
           <p className="mt-4 max-w-xl text-white/80">{t(locale, "pitch")}</p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link href={href(locale, "/catalogue")} className="inline-flex h-12 items-center rounded-full bg-white px-5 font-medium text-navy">{t(locale, "browse")}</Link>
-            <Link href={href(locale, "/sign-in")} className="inline-flex h-12 items-center rounded-full border border-white/30 px-5 text-white">{t(locale, "signIn")}</Link>
+            <Link href={href(locale, signedIn ? "/account" : "/sign-in")} className="inline-flex h-12 items-center rounded-full border border-white/30 px-5 text-white">{signedIn ? t(locale, "account") : t(locale, "signIn")}</Link>
           </div>
         </div>
         <div className="relative min-h-[280px] lg:min-h-[420px]">

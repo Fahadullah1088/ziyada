@@ -7,6 +7,7 @@ import { Countdown, reserveChip, type LotCard } from "./Lots";
 import { ApiError, api, idem, loadSession, sar, type Money } from "@/lib/api";
 import { carArt } from "@/lib/cars";
 import { t } from "@/lib/i18n";
+import { bidError, lotStateLabel, specLabel } from "@/lib/labels";
 
 type Detail = LotCard & {
   minNext: Money | null;
@@ -37,19 +38,25 @@ export function LotRoom({ code }: { code: string }) {
   const [message, setMessage] = useState("");
   const [shot, setShot] = useState(0);
   const [live, setLive] = useState<"live" | "reconnecting">("reconnecting");
+  const [buyerType, setBuyerType] = useState<string | null>(null);
 
   const load = useCallback(() => {
     api<Detail>(`/api/v1/catalogue/lots/${code}`).then((data) => {
       setLot(data);
       setAmount((current) => {
         const next = data.minNext ? String(Number(data.minNext.amountHalalas) / 100) : "";
-        if (!current || (next && Number(current) < Number(next))) return next;
+        const sealedMin = data.format === "SEALED" ? String(Number(data.minimumBid.amountHalalas) / 100) : next;
+        if (!current || (sealedMin && Number(current) < Number(sealedMin))) return sealedMin || next;
         return current;
       });
     }).catch(() => setLot(null));
   }, [code]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!loadSession()) return;
+    api<{ type?: string; kind?: string }>("/api/v1/me").then((me) => setBuyerType(me.type || "UNKNOWN")).catch(() => setBuyerType("UNKNOWN"));
+  }, []);
 
   useEffect(() => {
     if (!lot) return;
@@ -87,11 +94,8 @@ export function LotRoom({ code }: { code: string }) {
         setMessage(locale === "ar" ? "المبلغ أعلى بكثير من السعر الحالي. أكّد مرة أخرى." : "That jump is large. Confirm again.");
         return;
       }
-      const known: Record<string, string> = locale === "ar"
-        ? { NOT_QUALIFIED: "أكمل التوثيق وأضف ضمان المزايدة قبل المزايدة.", INSUFFICIENT_SECURITY: "ضمان المزايدة غير كافٍ لهذه السيارة.", LIMIT_EXCEEDED: "هذه المزايدة تتجاوز حد المزايدة.", LOT_TERMS_NOT_ACCEPTED: "اقبل شروط السيارة أولاً.", BELOW_INCREMENT: "المبلغ أقل من الحد الأدنى التالي.", AUDIENCE_MISMATCH: "هذه السيارة ليست متاحة لفئتك." }
-        : { NOT_QUALIFIED: "Verify your identity and add bidding security first.", INSUFFICIENT_SECURITY: "Bidding security is not enough for this car.", LIMIT_EXCEEDED: "This bid is above your bidding limit.", LOT_TERMS_NOT_ACCEPTED: "Accept the car terms first.", BELOW_INCREMENT: "That amount is below the next minimum.", AUDIENCE_MISMATCH: "This car is not open to your account type." };
       const code = error instanceof ApiError ? error.code : "ERROR";
-      setMessage(known[code] || code);
+      setMessage(bidError(locale, code));
     }
   }
 
@@ -99,7 +103,10 @@ export function LotRoom({ code }: { code: string }) {
     return <BuyerChrome><p>{locale === "ar" ? "جاري تحميل السيارة…" : "Loading the car…"}</p></BuyerChrome>;
   }
   const session = typeof window !== "undefined" ? loadSession() : null;
-  const price = lot.currentPrice || lot.minimumBid;
+  const sealed = lot.format === "SEALED";
+  const corporateOnly = Boolean(session) && lot.audience === "CORPORATE" && buyerType !== null && buyerType !== "CORPORATE";
+  const checkingAudience = Boolean(session) && lot.audience === "CORPORATE" && buyerType === null;
+  const price = sealed ? lot.minimumBid : (lot.currentPrice || lot.minimumBid);
   const shots = carArt(lot.vehicle.modelEn).shots;
   const active = shots[Math.min(shot, shots.length - 1)];
   return (
@@ -121,24 +128,24 @@ export function LotRoom({ code }: { code: string }) {
             )}
             <div className="space-y-3 p-5">
               <div className="flex flex-wrap items-center gap-2">
-                <Chip tone={lot.state === "CLOSING" ? "amber" : "green"}>{lot.state === "CLOSING" ? t(locale, "closing") : lot.state}</Chip>
-                {reserveChip(lot.reserveStatus, locale)}
+                <Chip tone={lot.state === "CLOSING" ? "amber" : lot.state === "OPEN" ? "green" : "neutral"}>{sealed && (lot.state === "OPEN" || lot.state === "CLOSING") ? (locale === "ar" ? "مزايدة مغلقة" : "Sealed bid") : lotStateLabel(locale, lot.state)}</Chip>
+                {sealed ? <Chip tone="navy">{locale === "ar" ? "للشركات" : "Corporate"}</Chip> : reserveChip(lot.reserveStatus, locale)}
                 <span className="text-xs text-mute">{lot.vehicle.laneLabel}</span>
                 <span className={`ms-auto text-xs ${live === "live" ? "text-signal-text" : "text-amber-text"}`}>{live === "live" ? (locale === "ar" ? "متصل" : "Live") : (locale === "ar" ? "يعيد الاتصال" : "Reconnecting")}</span>
               </div>
               <h1 className="text-3xl font-semibold text-navy"><span className="ltr-nums">{lot.vehicle.brand} {lot.vehicle.model}</span> {lot.vehicle.modelYear}</h1>
-              <p className="text-mute">{lot.vehicle.trim} · {lot.vehicle.colour} · {lot.vehicle.city}</p>
+              <p className="text-mute">{lot.vehicle.trim} · {lot.vehicle.colour} · {specLabel(locale, lot.vehicle.city)}</p>
               <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-3">
-                <Spec k="VIN" v={lot.vehicle.vin} />
-                <Spec k={locale === "ar" ? "العداد" : "Odometer"} v={`${lot.vehicle.odometerKm} km`} />
-                <Spec k={locale === "ar" ? "الضمان" : "Warranty"} v={`${lot.vehicle.warranty?.months || "—"} mo`} />
-                <Spec k={locale === "ar" ? "الوقود" : "Fuel"} v={lot.vehicle.fuel} />
-                <Spec k={locale === "ar" ? "ناقل الحركة" : "Transmission"} v={lot.vehicle.transmission} />
+                <Spec k={locale === "ar" ? "رقم الهيكل" : "VIN"} v={lot.vehicle.vin} />
+                <Spec k={locale === "ar" ? "العداد" : "Odometer"} v={`${lot.vehicle.odometerKm} ${locale === "ar" ? "كم" : "km"}`} />
+                <Spec k={locale === "ar" ? "الضمان" : "Warranty"} v={`${lot.vehicle.warranty?.months || "—"} ${locale === "ar" ? "شهرًا" : "mo"}`} />
+                <Spec k={locale === "ar" ? "الوقود" : "Fuel"} v={specLabel(locale, lot.vehicle.fuel)} />
+                <Spec k={locale === "ar" ? "ناقل الحركة" : "Transmission"} v={specLabel(locale, lot.vehicle.transmission)} />
                 <Spec k={locale === "ar" ? "أيام المخزون" : "Days in stock"} v={String(lot.vehicle.daysInStock)} />
               </dl>
             </div>
           </div>
-          {lot.priceBuild && (
+          {lot.priceBuild && !sealed && (
             <section className="rounded-2xl border border-line bg-white p-5">
               <h2 className="mb-3 font-semibold text-navy">{locale === "ar" ? "تفاصيل السعر" : "Price build-up"}</h2>
               <table className="w-full text-sm">
@@ -168,6 +175,7 @@ export function LotRoom({ code }: { code: string }) {
           )}
           <section className="rounded-2xl border border-line bg-white p-5">
             <h2 className="mb-3 font-semibold text-navy">{locale === "ar" ? "سجل المزايدات" : "Bid history"}</h2>
+            {sealed && <p className="mb-3 text-sm text-mute">{locale === "ar" ? "مبالغ العطاءات مخفية حتى إغلاق المزاد. كل شركة تقدّم عرضًا واحدًا ويمكنها رفعه فقط." : "Sealed amounts stay hidden until close. Each company submits one bid and may only raise it."}</p>}
             <ul className="space-y-2">
               {lot.history.slice().reverse().map((row) => (
                 <li key={row.seq} className="flex items-center justify-between text-sm">
@@ -180,7 +188,7 @@ export function LotRoom({ code }: { code: string }) {
           </section>
         </div>
         <aside className="h-fit rounded-2xl border border-line bg-white p-5 lg:sticky lg:top-24">
-          <div className="text-xs text-mute">{t(locale, "current")}</div>
+          <div className="text-xs text-mute">{sealed ? (locale === "ar" ? "الحد الأدنى" : "Minimum bid") : t(locale, "current")}</div>
           <div className="num text-4xl font-semibold text-navy">{sar(price)} <span className="text-base font-medium text-mute">SAR</span></div>
           <div className="mt-2 flex items-center justify-between">
             <span className="text-sm text-mute">{locale === "ar" ? "الوقت المتبقي" : "Time left"}</span>
@@ -196,17 +204,22 @@ export function LotRoom({ code }: { code: string }) {
             </Link>
           )}
           {!session && <Link href={href(locale, "/sign-in")} className="mt-4 flex h-12 items-center justify-center rounded-lg bg-navy font-medium text-white">{t(locale, "signIn")}</Link>}
-          {session && !lot.me?.awardId && (lot.state === "OPEN" || lot.state === "CLOSING") && (
+          {checkingAudience && <p className="mt-4 text-sm text-mute">{locale === "ar" ? "جاري التحقق من أهلية الحساب…" : "Checking whether this account can bid…"}</p>}
+          {session && corporateOnly && (lot.state === "OPEN" || lot.state === "CLOSING") && (
+            <p className="mt-4 rounded-lg bg-paper p-3 text-sm">{locale === "ar" ? "هذه السيارة لحسابات الشركات. سجّل الدخول برقم الأسطول التجريبي +966511110099." : "This car is for corporate accounts. Sign in with the demo fleet number +966511110099."}</p>
+          )}
+          {session && !corporateOnly && !checkingAudience && !lot.me?.awardId && (lot.state === "OPEN" || lot.state === "CLOSING") && (
             <div className="mt-4 space-y-3">
               <label className="block text-sm">
-                {proxy ? (locale === "ar" ? "الحد الأقصى" : "Your maximum") : t(locale, "bid")}
+                {sealed ? (locale === "ar" ? "مبلغ العطاء المغلق" : "Sealed amount") : proxy ? (locale === "ar" ? "الحد الأقصى" : "Your maximum") : t(locale, "bid")}
                 <input className="num mt-1 h-12 w-full rounded-lg border border-line px-3 text-lg" value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" />
               </label>
-              <p className="text-xs text-mute">{t(locale, "minNext")}: <span className="num">{lot.minNext ? sar(lot.minNext) : "—"}</span></p>
-              <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={proxy} onChange={(event) => setProxy(event.target.checked)} /> {t(locale, "proxy")}</label>
+              <p className="text-xs text-mute">{sealed ? (locale === "ar" ? "الحد الأدنى" : "Minimum") : t(locale, "minNext")}: <span className="num">{sar(lot.minNext || lot.minimumBid)}</span></p>
+              {!sealed && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={proxy} onChange={(event) => setProxy(event.target.checked)} /> {t(locale, "proxy")}</label>}
               <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} /> {t(locale, "terms")}</label>
-              <button type="button" onClick={submit} className="h-12 w-full rounded-lg bg-signal font-semibold text-navy">{confirmJump ? (locale === "ar" ? "تأكيد القفزة" : "Confirm jump") : t(locale, "place")} · {amount || "—"} SAR</button>
+              <button type="button" onClick={submit} className="h-12 w-full rounded-lg bg-signal font-semibold text-navy">{confirmJump ? (locale === "ar" ? "تأكيد القفزة" : "Confirm jump") : sealed ? (locale === "ar" ? "تأكيد العطاء المغلق" : "Confirm sealed bid") : t(locale, "place")} · {amount || "—"} SAR</button>
               {lot.me?.proxyMax && <p className="text-xs text-mute">{locale === "ar" ? "حدّك الأقصى" : "Your maximum"}: <span className="num">{sar(lot.me.proxyMax)}</span></p>}
+              {sealed && lot.me?.myTopBid && <p className="text-xs text-mute">{locale === "ar" ? "عطاؤك المغلق" : "Your sealed bid"}: <span className="num">{sar(lot.me.myTopBid)}</span></p>}
             </div>
           )}
           {message && <p className="mt-3 text-sm font-medium text-navy" role="status">{message}</p>}

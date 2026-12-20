@@ -51,7 +51,7 @@ export function BuyerChrome({ children }: { children: React.ReactNode }) {
             <Link href={href(locale, "/catalogue")}>{t(locale, "browse")}</Link>
             <Link href={href(locale, "/bids")}>{t(locale, "myBids")}</Link>
             <Link href={href(locale, "/wallet")} className="inline-flex items-center gap-1"><Wallet size={16} /> {t(locale, "wallet")}</Link>
-            <Link href={href(locale, "/notifications")} aria-label="notifications"><Bell size={18} /></Link>
+            <Link href={href(locale, "/notifications")} aria-label={locale === "ar" ? "الإشعارات" : "Notifications"}><Bell size={18} /></Link>
             <button type="button" onClick={switchLang} className="rounded-full border border-line px-3 py-1">{locale === "ar" ? "EN" : "عربي"}</button>
             {session ? (
               <Link href={href(locale, "/account")} className="rounded-full bg-navy px-3 py-1.5 text-white">{t(locale, "account")}</Link>

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Chip, href, useLocale } from "./Chrome";
 import { sar, type Money } from "@/lib/api";
 import { t } from "@/lib/i18n";
+import { lotStateLabel } from "@/lib/labels";
 import { carArt } from "@/lib/cars";
 
 export type LotCard = {
@@ -12,6 +13,7 @@ export type LotCard = {
   code: string;
   state: string;
   format: string;
+  audience?: string;
   endAt: string | null;
   bidCount: number;
   reserveStatus: string;
@@ -78,7 +80,9 @@ export function LotGrid({ lots }: { lots: LotCard[] }) {
               <img src={photo} alt="" style={{ objectPosition: art.position || "center" }} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" />
               <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
                 <Chip tone={lot.state === "CLOSING" ? "amber" : lot.state === "OPEN" ? "green" : "neutral"}>
-                  {lot.state === "CLOSING" ? t(locale, "closing") : lot.state === "OPEN" ? t(locale, "live") : lot.state}
+                  {lot.format === "SEALED" && (lot.state === "OPEN" || lot.state === "CLOSING")
+                    ? (locale === "ar" ? "مزايدة مغلقة" : "Sealed bid")
+                    : lotStateLabel(locale, lot.state)}
                 </Chip>
                 <span className="rounded-full bg-white/95 px-2.5 py-1 shadow-sm"><Countdown endAt={lot.endAt} /></span>
               </div>

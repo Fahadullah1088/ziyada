@@ -19,7 +19,7 @@ export default function CataloguePage() {
     if (lane) params.set("lane", lane);
     if (q) params.set("q", q);
     setReady(false);
-    api<{ items: LotCard[] }>(`/api/v1/catalogue/lots?${params}`).then((data) => setLots(data.items)).finally(() => setReady(true));
+    api<{ items: LotCard[] }>(`/api/v1/catalogue/lots?${params}`).then((data) => setLots(data.items)).catch(() => setLots([])).finally(() => setReady(true));
   }, [lane, q]);
   const shown = lots.filter((lot) => {
     if (model && lot.vehicle.modelEn !== model) return false;

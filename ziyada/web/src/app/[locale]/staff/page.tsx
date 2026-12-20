@@ -13,8 +13,13 @@ export default function StaffPage() {
   const [totp, setTotp] = useState("");
   const [error, setError] = useState("");
   async function fillCode() {
-    const row = await api<{ code: string }>("/api/v1/auth/demo-totp");
-    setTotp(row.code);
+    setError("");
+    try {
+      const row = await api<{ code: string }>("/api/v1/auth/demo-totp");
+      setTotp(row.code);
+    } catch {
+      setError(locale === "ar" ? "رمز التجربة غير متاح." : "The demo code is not available.");
+    }
   }
   async function login() {
     setError("");

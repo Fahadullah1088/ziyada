@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BuyerChrome, href, useLocale } from "@/components/Chrome";
 import { api, sar, saveSession, type Money } from "@/lib/api";
+import { statusLabel } from "@/lib/labels";
 
 type Award = { id: string; state: string; rank: number; price: Money; lotCode: string };
 type Order = { id: string; code: string; status: string; total: Money };
@@ -26,13 +27,13 @@ export default function AccountPage() {
   return (
     <BuyerChrome>
       <h1 className="text-3xl font-semibold text-navy">{me.nameAr || me.nameEn || me.email}</h1>
-      <p className="mt-2 text-mute">{me.mobile} · {me.status || me.kind}</p>
+      <p className="mt-2 text-mute">{me.mobile} · {statusLabel(locale, me.status || me.kind)}</p>
       <section className="mt-6">
         <h2 className="mb-2 font-semibold text-navy">{locale === "ar" ? "الترسيات" : "Awards"}</h2>
         {awards.length === 0 && <p className="text-sm text-mute">{locale === "ar" ? "لا ترسية بعد." : "No awards yet."}</p>}
         <ul className="space-y-2">
           {awards.map((award) => (
-            <li key={award.id}><Link className="flex justify-between rounded-xl border border-line bg-white px-4 py-3" href={href(locale, `/awards/${award.id}`)}><span>{award.lotCode} · {award.state}</span><span className="num">{sar(award.price)}</span></Link></li>
+            <li key={award.id}><Link className="flex justify-between rounded-xl border border-line bg-white px-4 py-3" href={href(locale, `/awards/${award.id}`)}><span>{award.lotCode} · {statusLabel(locale, award.state)}</span><span className="num">{sar(award.price)}</span></Link></li>
           ))}
         </ul>
       </section>
@@ -41,7 +42,7 @@ export default function AccountPage() {
         {orders.length === 0 && <p className="text-sm text-mute">{locale === "ar" ? "لا طلب بعد." : "No orders yet."}</p>}
         <ul className="space-y-2">
           {orders.map((order) => (
-            <li key={order.id}><Link className="flex justify-between rounded-xl border border-line bg-white px-4 py-3" href={href(locale, `/orders/${order.id}`)}><span>{order.code} · {order.status}</span><span className="num">{sar(order.total)}</span></Link></li>
+            <li key={order.id}><Link className="flex justify-between rounded-xl border border-line bg-white px-4 py-3" href={href(locale, `/orders/${order.id}`)}><span>{order.code} · {statusLabel(locale, order.status)}</span><span className="num">{sar(order.total)}</span></Link></li>
           ))}
         </ul>
       </section>
@@ -49,9 +50,17 @@ export default function AccountPage() {
         <h2 className="font-semibold text-navy">{locale === "ar" ? "نزاع" : "Open a dispute"}</h2>
         <textarea className="mt-2 h-24 w-full rounded-lg border border-line p-3" value={dispute} onChange={(event) => setDispute(event.target.value)} />
         <button type="button" className="mt-2 h-11 rounded-lg bg-navy px-4 text-white" onClick={async () => {
-          const row = await api<{ code: string }>("/api/v1/disputes", { method: "POST", json: { entityType: "bidder", entityId: me.id, category: "OTHER", description: dispute } });
-          setNote(row.code);
-          setDispute("");
+          if (!dispute.trim()) {
+            setNote(locale === "ar" ? "اكتب وصف النزاع أولاً." : "Describe the dispute first.");
+            return;
+          }
+          try {
+            const row = await api<{ code: string }>("/api/v1/disputes", { method: "POST", json: { entityType: "bidder", entityId: me.id, category: "OTHER", description: dispute } });
+            setNote(row.code);
+            setDispute("");
+          } catch {
+            setNote(locale === "ar" ? "تعذر إرسال النزاع." : "The dispute could not be sent.");
+          }
         }}>{locale === "ar" ? "إرسال" : "Send"}</button>
         {note && <p className="mt-2 text-sm">{note}</p>}
       </section>

@@ -42,7 +42,8 @@ export class ApiError extends Error {
 export async function api<T = Record<string, unknown>>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const session = loadSession();
   const headers = new Headers(init.headers);
-  headers.set("Accept-Language", document.documentElement.lang || "ar");
+  const locale = window.location.pathname.startsWith("/en") ? "en" : "ar";
+  headers.set("Accept-Language", locale);
   if (init.json !== undefined) headers.set("Content-Type", "application/json");
   if (session?.accessToken) headers.set("Authorization", `Bearer ${session.accessToken}`);
   const response = await fetch(path, {

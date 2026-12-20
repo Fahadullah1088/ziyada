@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { BuyerChrome, href, useLocale } from "@/components/Chrome";
-import { api, saveSession } from "@/lib/api";
+import { ApiError, api, saveSession } from "@/lib/api";
 
 export default function SignInPage() {
   const locale = useLocale();
@@ -18,8 +18,24 @@ export default function SignInPage() {
 
   async function send() {
     setError("");
-    const result = await api<{ demoCode?: string }>("/api/v1/auth/otp", { method: "POST", json: { mobile, termsAccepted: terms, privacyAccepted: privacy, marketingConsent: marketing } });
-    setDemo(result.demoCode || "");
+    setDemo("");
+    if (!/^\+9665\d{8}$/.test(mobile)) {
+      setError(locale === "ar" ? "أدخل رقم جوال سعودي يبدأ بـ +9665." : "Enter a Saudi mobile number starting with +9665.");
+      return;
+    }
+    if (!terms || !privacy) {
+      setError(locale === "ar" ? "وافق على الشروط وإشعار الخصوصية قبل إرسال الرمز." : "Accept the terms and the privacy notice before sending the code.");
+      return;
+    }
+    try {
+      const result = await api<{ demoCode?: string }>("/api/v1/auth/otp", { method: "POST", json: { mobile, termsAccepted: terms, privacyAccepted: privacy, marketingConsent: marketing } });
+      setDemo(result.demoCode || "");
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : "";
+      setError(code === "OTP_RATE_LIMITED"
+        ? (locale === "ar" ? "طُلب الرمز مرات كثيرة. انتظر ثم حاول مرة أخرى." : "Too many codes were requested. Wait and try again.")
+        : (locale === "ar" ? "تعذر إرسال الرمز. تحقق من الرقم ثم حاول مرة أخرى." : "The code could not be sent. Check the number and try again."));
+    }
   }
   async function verify() {
     try {

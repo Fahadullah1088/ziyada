@@ -246,6 +246,12 @@ def _idem_finish(session: Session, principal_id: str, key: str, body: dict, stat
     return body
 
 
+def _spec(value: str, locale: str, arabic: dict[str, str]) -> str:
+    if locale == "ar":
+        return arabic.get(value, value)
+    return value
+
+
 def vehicle_public(vehicle: Vehicle, locale: str = "ar") -> dict:
     ar = locale == "ar"
     return {
@@ -263,11 +269,11 @@ def vehicle_public(vehicle: Vehicle, locale: str = "ar") -> dict:
         "colour": vehicle.colour_ext_ar if ar else vehicle.colour_ext_en,
         "interior": vehicle.colour_int_ar if ar else vehicle.colour_int_en,
         "options": vehicle.options,
-        "fuel": vehicle.fuel,
-        "transmission": vehicle.transmission,
+        "fuel": _spec(vehicle.fuel, locale, {"Petrol": "بنزين", "Diesel": "ديزل", "Hybrid": "هجين", "Electric": "كهرباء"}),
+        "transmission": _spec(vehicle.transmission, locale, {"Automatic": "أوتوماتيك", "Manual": "عادي"}),
         "odometerKm": vehicle.odometer_km,
-        "city": vehicle.city,
-        "yard": vehicle.yard,
+        "city": _spec(vehicle.city, locale, {"Riyadh": "الرياض"}),
+        "yard": _spec(vehicle.yard, locale, {"Demo Yard": "ساحة العرض"}),
         "listPrice": money(vehicle.list_price),
         "warranty": vehicle.warranty,
         "daysInStock": _days(vehicle.stock_in_date),
@@ -1098,9 +1104,10 @@ def _ops_lot(session: Session, lot: Lot, principal: Principal) -> dict:
 
 
 @router.get("/admin/vehicles")
-def admin_vehicles(principal: Principal = Depends(require_roles("R-OPR", "R-PRC", "R-ADM")), session: Session = Depends(get_db)):
+def admin_vehicles(request: Request, principal: Principal = Depends(require_roles("R-OPR", "R-PRC", "R-ADM")), session: Session = Depends(get_db)):
+    locale = "en" if request.headers.get("accept-language", "ar").startswith("en") else "ar"
     rows = session.query(Vehicle).order_by(Vehicle.stock_in_date.asc()).all()
-    return {"items": [{**vehicle_public(row, "en"), "eligibility": row.eligibility_flags, "distributorId": row.distributor_id} for row in rows]}
+    return {"items": [{**vehicle_public(row, locale), "eligibility": row.eligibility_flags, "distributorId": row.distributor_id} for row in rows]}
 
 
 @router.post("/admin/lots")
