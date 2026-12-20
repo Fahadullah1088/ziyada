@@ -29,6 +29,8 @@ npm run dev
 
 Open http://localhost:3000/ar
 
+The pitch hosts are https://ziyada-pitch.netlify.app/ar and https://ziyada.onrender.com. The free Render service sleeps when idle and rebuilds the demo database when it wakes, so reset the board if the lots look closed.
+
 The home page, catalogue, and lot page work without an account. Bidding, the wallet, and awards need a buyer session. Operations need a staff session.
 
 ## Who you can be
@@ -95,7 +97,7 @@ The reserve amount is visible to **pricing** only. The operator sees “Reserve 
 
 **5. Below reserve.** If the high bid misses the reserve, the lot waits for review. On the operations dashboard, **Accept top** asks an approver to take the high bid. Sign in as `approver@demo.ziyada` and approve it under Approvals. The person who asked cannot approve their own request.
 
-**6. Build a lot.** Operations → Inventory, then Builder. Create a draft from a free vehicle, set the minimum as the operator, then switch to pricing to set the reserve. Publish asks the approver. Pricing cannot publish a lot whose reserve they just set.
+**6. Build a lot.** Operations → Inventory, then Builder. The operator creates a draft from a free vehicle. Switch to pricing to set the minimum and the reserve. The operator then checks the publication gate and requests publish. The approver accepts that request. Pricing cannot publish a lot whose reserve they just set.
 
 **7. Consignor.** The demo panel’s consignor button opens the partner desk. Submit the form (a 17-character VIN, odometer of 100 km or less). The list shows stock state and bid count, never the bidder. **Draft settlement** builds a partner statement for completed lane B orders.
 
@@ -103,7 +105,7 @@ The reserve amount is visible to **pricing** only. The operator sees “Reserve 
 
 **9. Dispute and withdrawal.** The account page lists awards and orders and can open a dispute. Compliance resolves it under Operations → Disputes. The wallet can withdraw an amount up to SAR 20,000; the mock completes it immediately.
 
-**10. Sealed lot.** ZY-SEAL-01 accepts one bid per bidder. You may raise your own bid. Nobody sees the number until the lot closes, and there is no proxy and no soft close.
+**10. Sealed lot.** ZY-SEAL-01 is for the fleet account. Sign in with `+966511110099`, or use the Fleet button on the demo panel. It accepts one bid per bidder. You may raise your own bid. Nobody sees the number until the lot closes, and there is no proxy and no soft close. A retail account sees the car and cannot bid.
 
 ## What is mocked on purpose
 
