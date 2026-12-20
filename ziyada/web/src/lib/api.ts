@@ -39,18 +39,23 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = Record<string, unknown>>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
+export async function api<T = Record<string, unknown>>(path: string, init: RequestInit & { json?: unknown; retried?: boolean } = {}): Promise<T> {
   const session = loadSession();
   const headers = new Headers(init.headers);
   const locale = window.location.pathname.startsWith("/en") ? "en" : "ar";
   headers.set("Accept-Language", locale);
   if (init.json !== undefined) headers.set("Content-Type", "application/json");
   if (session?.accessToken) headers.set("Authorization", `Bearer ${session.accessToken}`);
+  const { json, retried, ...request } = init;
   const response = await fetch(path, {
-    ...init,
+    ...request,
     headers,
-    body: init.json !== undefined ? JSON.stringify(init.json) : init.body,
+    body: json !== undefined ? JSON.stringify(json) : request.body,
   });
+  if (response.status === 401 && session?.accessToken && !init.retried) {
+    saveSession(null);
+    return api<T>(path, { ...init, retried: true });
+  }
   if (response.status === 204) return {} as T;
   const text = await response.text();
   const body = text ? JSON.parse(text) : {};

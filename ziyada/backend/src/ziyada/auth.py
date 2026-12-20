@@ -149,7 +149,10 @@ def _decode(token: str) -> Principal:
 def optional_principal(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> Principal | None:
     if credentials is None:
         return None
-    return _decode(credentials.credentials)
+    try:
+        return _decode(credentials.credentials)
+    except HTTPException:
+        return None
 
 
 def require_principal(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> Principal:

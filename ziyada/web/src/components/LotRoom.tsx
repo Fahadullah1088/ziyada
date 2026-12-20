@@ -39,9 +39,11 @@ export function LotRoom({ code }: { code: string }) {
   const [shot, setShot] = useState(0);
   const [live, setLive] = useState<"live" | "reconnecting">("reconnecting");
   const [buyerType, setBuyerType] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
 
   const load = useCallback(() => {
     api<Detail>(`/api/v1/catalogue/lots/${code}`).then((data) => {
+      setMissing(false);
       setLot(data);
       setAmount((current) => {
         const next = data.minNext ? String(Number(data.minNext.amountHalalas) / 100) : "";
@@ -49,7 +51,7 @@ export function LotRoom({ code }: { code: string }) {
         if (!current || (sealedMin && Number(current) < Number(sealedMin))) return sealedMin || next;
         return current;
       });
-    }).catch(() => setLot(null));
+    }).catch(() => { setLot(null); setMissing(true); });
   }, [code]);
 
   useEffect(() => { load(); }, [load]);
@@ -100,7 +102,7 @@ export function LotRoom({ code }: { code: string }) {
   }
 
   if (!lot) {
-    return <BuyerChrome><p>{locale === "ar" ? "جاري تحميل السيارة…" : "Loading the car…"}</p></BuyerChrome>;
+    return <BuyerChrome><p>{missing ? (locale === "ar" ? "تعذر تحميل هذه السيارة." : "This car could not be loaded.") : (locale === "ar" ? "جاري تحميل السيارة…" : "Loading the car…")}</p></BuyerChrome>;
   }
   const session = typeof window !== "undefined" ? loadSession() : null;
   const sealed = lot.format === "SEALED";
