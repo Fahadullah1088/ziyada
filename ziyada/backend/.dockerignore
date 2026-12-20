@@ -1,0 +1,7 @@
+.pytest_cache
+.test-data
+**/__pycache__
+**/*.pyc
+tests
+uv.lock
+runtime.txt

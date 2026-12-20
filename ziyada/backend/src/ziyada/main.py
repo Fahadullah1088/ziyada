@@ -47,9 +47,12 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Ziyada", version="0.1.0", lifespan=lifespan)
+_origins = ["http://localhost:3000", "http://127.0.0.1:3000"]
+_origins.extend(origin.strip() for origin in os.environ.get("ZIYADA_CORS_ORIGINS", "").split(",") if origin.strip())
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=_origins,
+    allow_origin_regex=r"https://.*\.(netlify\.app|onrender\.com)",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -53,7 +53,7 @@ export function LotRoom({ code }: { code: string }) {
 
   useEffect(() => {
     if (!lot) return;
-    const socket = new WebSocket("ws://127.0.0.1:8000/ws/v1");
+    const socket = new WebSocket(`${process.env.NEXT_PUBLIC_WS_ORIGIN || "ws://127.0.0.1:8000"}/ws/v1`);
     socket.onopen = () => {
       setLive("live");
       socket.send(JSON.stringify({ type: "subscribe", channel: `lot:${lot.id}` }));
